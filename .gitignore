@@ -1,0 +1,14 @@
+# Godot 4
+.godot/
+*.translation
+
+# Export / CI output
+ImperiaUltima-RiseOfGrelok-Windows/
+*.zip
+export/
+build/
+
+# OS
+.DS_Store
+Thumbs.db
+*~
