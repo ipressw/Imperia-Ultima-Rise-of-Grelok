@@ -1,0 +1,1221 @@
+extends Node2D
+
+var game_map: GameMap
+var tiles: TileLayer
+var actors_layer: Node2D
+var fx_layer: Node2D
+var camera: Camera2D
+var hud: GameHUD
+var dialogue: DialogueOverlay
+var player_actor: ActorSprite
+var player_tile: Vector2i = Vector2i.ZERO
+var npcs: Array = []
+var enemies: Array = []
+var props: Array = []
+var loot_piles: Array = []
+var path: Array[Vector2i] = []
+var busy: bool = false
+var pending_ability: String = ""
+var status_label: Label
+var threat_label: Label
+var turn_label: Label
+var floaters: Array = []
+var turrets: Array = []
+var clouds: Array = []
+var instant: bool = false
+var arena_wager: int = 0
+var arena_id: String = ""
+
+
+func _ready() -> void:
+	add_to_group("free_roam")
+	add_to_group("world")
+	instant = DisplayServer.get_name() == "headless"
+	game_map = GameMap.new()
+	var start_zone := GameState.world_zone if not GameState.world_zone.is_empty() else "station"
+	game_map.build(start_zone)
+	_build_world()
+	_build_ui()
+	_spawn_player()
+	_spawn_contents()
+	_refresh_vision()
+	if not GameState.intro_seen and game_map.zone_id == "station":
+		GameState.intro_seen = true
+		_set_status(GameData.CANON_INTRO)
+	else:
+		_set_status("%s. Click a tile to path, bump a foe to strike, talk with E / F." % GameData.ZONE_TITLES.get(game_map.zone_id, game_map.zone_id))
+	SaveManager.autosave()
+
+
+func _build_world() -> void:
+	tiles = TileLayer.new()
+	tiles.z_index = -10
+	add_child(tiles)
+	tiles.setup(game_map)
+	fx_layer = Node2D.new()
+	fx_layer.z_index = 4
+	add_child(fx_layer)
+	actors_layer = Node2D.new()
+	actors_layer.y_sort_enabled = true
+	add_child(actors_layer)
+	camera = Camera2D.new()
+	camera.position_smoothing_enabled = not instant
+	camera.position_smoothing_speed = 8.0
+	camera.limit_left = 0
+	camera.limit_top = 0
+	camera.limit_right = game_map.width * Grid.TILE
+	camera.limit_bottom = game_map.height * Grid.TILE
+	camera.limit_smoothed = true
+	add_child(camera)
+	camera.make_current()
+
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	hud = GameHUD.new()
+	layer.add_child(hud)
+	hud.world = self
+	hud.request_title.connect(_to_title)
+	hud.status_text.connect(_set_status)
+	hud.request_wait.connect(func() -> void: _player_wait())
+	hud.request_rest.connect(func() -> void: _player_rest())
+	hud.request_hotbar.connect(_use_hotbar)
+	hud.request_swap.connect(_swap_loadout)
+	GameState.message.connect(_set_status)
+	status_label = UIKit.label("", 12, UIKit.AMBER, HORIZONTAL_ALIGNMENT_CENTER)
+	status_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	status_label.offset_left = -300
+	status_label.offset_right = 300
+	status_label.offset_top = 4
+	status_label.offset_bottom = 36
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(status_label)
+	threat_label = UIKit.label("Calm", 12, UIKit.OK, HORIZONTAL_ALIGNMENT_RIGHT)
+	threat_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	threat_label.offset_left = -220
+	threat_label.offset_right = -10
+	threat_label.offset_top = 8
+	threat_label.offset_bottom = 26
+	threat_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(threat_label)
+	turn_label = UIKit.label("Turn 0", 11, UIKit.MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	turn_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	turn_label.offset_left = -220
+	turn_label.offset_right = -10
+	turn_label.offset_top = 26
+	turn_label.offset_bottom = 42
+	turn_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(turn_label)
+	dialogue = DialogueOverlay.new()
+	layer.add_child(dialogue)
+	dialogue.closed.connect(_on_dialogue_closed)
+	dialogue.request_arena.connect(_begin_arena)
+	dialogue.request_zone.connect(change_zone)
+	dialogue.status_text.connect(_set_status)
+
+
+func _spawn_player() -> void:
+	player_actor = ActorSprite.new()
+	actors_layer.add_child(player_actor)
+	player_actor.setup("imperial_knight", 58.0)
+	player_tile = game_map.spawn
+	if GameState.player_tx > 0 or GameState.player_ty > 0:
+		var saved := Vector2i(GameState.player_tx, GameState.player_ty)
+		if game_map.is_walkable(saved):
+			player_tile = saved
+	player_actor.position = Grid.tile_to_world(player_tile)
+	camera.position = player_actor.position
+
+
+func _spawn_contents() -> void:
+	npcs.clear()
+	enemies.clear()
+	props.clear()
+	var blocked := game_map.occupant_block_tiles()
+	for npc in game_map.npcs:
+		var tile: Vector2i = npc["tile"]
+		if str(npc.get("id", "")) == "apartment_door":
+			var door := PropNode.new()
+			door.position = Grid.tile_to_world(tile)
+			actors_layer.add_child(door)
+			door.setup("vault_door")
+			npcs.append({"data": npc, "actor": null, "tile": tile, "prop": door})
+			continue
+		var actor := ActorSprite.new()
+		actor.position = Grid.tile_to_world(tile)
+		actors_layer.add_child(actor)
+		actor.setup(str(npc.get("sprite", "imperial_knight")), 54.0)
+		npcs.append({"data": npc, "actor": actor, "tile": tile})
+	for enemy in game_map.enemies:
+		var key := str(enemy.get("key", ""))
+		if GameState.enemy_is_defeated(key):
+			continue
+		if str(enemy.get("id", "")) == "grelok" and GameState.grelok_defeated:
+			continue
+		_spawn_enemy(enemy)
+	for prop in game_map.props:
+		var node := PropNode.new()
+		node.position = Grid.tile_to_world(prop["tile"])
+		actors_layer.add_child(node)
+		node.setup(str(prop.get("kind", "iron_crate")))
+		props.append({"data": prop, "node": node, "tile": prop["tile"]})
+	for ship in game_map.ships:
+		var node := PropNode.new()
+		node.position = Grid.tile_to_world(ship["tile"])
+		actors_layer.add_child(node)
+		node.setup(str(ship.get("kind", "cargo_hauler")), true)
+		props.append({"data": ship, "node": node, "tile": ship["tile"], "ship": true})
+	for container in game_map.containers:
+		var node := PropNode.new()
+		node.position = Grid.tile_to_world(container["tile"])
+		actors_layer.add_child(node)
+		node.setup("locked_footlocker")
+		props.append({"data": container, "node": node, "tile": container["tile"], "container": true})
+	for salvage in game_map.nodes:
+		var node := PropNode.new()
+		node.position = Grid.tile_to_world(salvage["tile"])
+		actors_layer.add_child(node)
+		node.setup("iron_crate")
+		props.append({"data": salvage, "node": node, "tile": salvage["tile"], "salvage": true})
+	blocked.clear()
+
+
+func _spawn_enemy(enemy: Dictionary) -> void:
+	var data: Dictionary = GameData.ENEMIES.get(str(enemy.get("id", "")), GameData.ENEMIES["brute_raider"]).duplicate(true)
+	var actor := ActorSprite.new()
+	var tile: Vector2i = enemy["tile"]
+	actor.position = Grid.tile_to_world(tile)
+	actors_layer.add_child(actor)
+	actor.setup(str(data.get("sprite", "brute_raider")), 56.0 if not bool(data.get("boss", false)) else 68.0)
+	enemies.append({
+		"data": enemy,
+		"stats": data,
+		"actor": actor,
+		"tile": tile,
+		"home": tile,
+		"hp": float(data.get("hp", 30)),
+		"max_hp": float(data.get("hp", 30)),
+		"state": "unaware",
+		"alert_tile": tile,
+		"alive": true,
+		"daze": 0,
+	})
+
+
+func _process(_delta: float) -> void:
+	if camera and player_actor:
+		camera.position = player_actor.position
+	_update_floaters(_delta)
+	if tiles:
+		var mouse_tile := Grid.world_to_tile(get_global_mouse_position())
+		tiles.set_hover(mouse_tile)
+	_refresh_threat()
+	if turn_label:
+		turn_label.text = "%s  ·  Turn %d" % [GameData.ZONE_TITLES.get(game_map.zone_id, game_map.zone_id), GameState.world_turn]
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if dialogue.visible:
+		if event.is_action_pressed("cancel_action"):
+			dialogue.hide_dialogue()
+			get_viewport().set_input_as_handled()
+		return
+	if hud and hud.overlay and hud.overlay.visible:
+		return
+	if busy:
+		return
+	if event.is_action_pressed("wait_turn"):
+		_player_wait()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("rest_action"):
+		_player_rest()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("swap_loadout"):
+		_swap_loadout()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("interact"):
+		_interact_nearest()
+		get_viewport().set_input_as_handled()
+		return
+	for i in 9:
+		if event.is_action_pressed("hotbar_%d" % (i + 1)):
+			_use_hotbar(i)
+			get_viewport().set_input_as_handled()
+			return
+	var step := Vector2i.ZERO
+	if event.is_action_pressed("move_left"):
+		step = Vector2i(-1, 0)
+	elif event.is_action_pressed("move_right"):
+		step = Vector2i(1, 0)
+	elif event.is_action_pressed("move_up"):
+		step = Vector2i(0, -1)
+	elif event.is_action_pressed("move_down"):
+		step = Vector2i(0, 1)
+	elif event.is_action_pressed("diag_nw"):
+		step = Vector2i(-1, -1)
+	elif event.is_action_pressed("diag_ne"):
+		step = Vector2i(1, -1)
+	elif event.is_action_pressed("diag_sw"):
+		step = Vector2i(-1, 1)
+	elif event.is_action_pressed("diag_se"):
+		step = Vector2i(1, 1)
+	if step != Vector2i.ZERO:
+		path.clear()
+		_try_step(step)
+		get_viewport().set_input_as_handled()
+		return
+	var click := false
+	var screen_pos := Vector2.ZERO
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		click = true
+		screen_pos = event.position
+	elif event is InputEventScreenTouch and event.pressed:
+		click = true
+		screen_pos = event.position
+	if not click:
+		return
+	var world := get_global_mouse_position()
+	if event is InputEventScreenTouch:
+		world = get_canvas_transform().affine_inverse() * screen_pos
+	_handle_click(Grid.world_to_tile(world))
+	get_viewport().set_input_as_handled()
+
+
+func _handle_click(tile: Vector2i) -> void:
+	if pending_ability != "":
+		_resolve_ability(pending_ability, tile)
+		pending_ability = ""
+		return
+	var foe := _enemy_at(tile)
+	if not foe.is_empty() and Grid.chebyshev(player_tile, tile) <= maxi(1, GameState.weapon_range()):
+		_player_attack(foe)
+		return
+	if _interact_tile(tile):
+		return
+	_begin_path(tile)
+
+
+func _begin_path(goal: Vector2i) -> void:
+	if not game_map.in_bounds(goal):
+		return
+	if not _can_stand(goal) and goal != player_tile:
+		goal = _nearest_stand(goal)
+	path = Grid.astar(player_tile, goal, func(t: Vector2i) -> bool: return _can_stand(t) or t == player_tile)
+	_continue_path()
+
+
+func _continue_path() -> void:
+	if path.is_empty() or busy:
+		return
+	if _hostile_in_los():
+		path.clear()
+		_set_status("A hostile has you in sight. Pathing halted.")
+		return
+	var nxt: Vector2i = path[0]
+	path.pop_front()
+	var delta := nxt - player_tile
+	_try_step(delta, true)
+
+
+func _try_step(delta: Vector2i, from_path: bool = false) -> void:
+	if GameState.daze > 0:
+		_set_status("You are dazed and lose the beat.")
+		_end_player_turn()
+		return
+	var dest := player_tile + delta
+	var foe := _enemy_at(dest)
+	if not foe.is_empty():
+		_player_attack(foe)
+		return
+	if _npc_at(dest) != null or _interactable_at(dest):
+		_interact_tile(dest)
+		return
+	if not _can_stand(dest):
+		if not from_path:
+			_set_status("Blocked.")
+		path.clear()
+		return
+	_move_player(dest, from_path)
+
+
+func _move_player(dest: Vector2i, from_path: bool) -> void:
+	busy = true
+	player_actor.face_toward(Grid.tile_to_world(dest) - player_actor.position)
+	if instant:
+		player_actor.position = Grid.tile_to_world(dest)
+	else:
+		await player_actor.play_walk_to(Grid.tile_to_world(dest))
+	player_tile = dest
+	GameState.remember_world(game_map.zone_id, player_actor.position, player_tile)
+	_check_portal()
+	var extra := GameState.move_turn_cost()
+	_end_player_turn()
+	if extra > 1:
+		_end_player_turn()
+	busy = false
+	if from_path and not path.is_empty() and not _hostile_in_los():
+		_continue_path()
+	elif _hostile_in_los():
+		path.clear()
+
+
+func _player_attack(foe: Dictionary) -> void:
+	busy = true
+	path.clear()
+	var dist := Grid.chebyshev(player_tile, foe["tile"])
+	if dist > GameState.weapon_range():
+		_set_status("Out of range.")
+		busy = false
+		return
+	if dist > 1 and not tiles.is_visible_tile(foe["tile"]):
+		_set_status("No line of sight.")
+		busy = false
+		return
+	if GameState.weapon_class() == "wand" and dist > 1:
+		if not instant:
+			await player_actor.play_cast()
+		_spawn_fx("arc_beam", player_actor.position, foe["actor"].position)
+	else:
+		if not instant:
+			await player_actor.play_attack(foe["actor"].position)
+	var hit := randf() <= GameState.accuracy() or instant
+	if hit:
+		var dmg := GameState.weapon_damage() * GameState.damage_multiplier()
+		if GameState.cloak_turns > 0:
+			dmg *= 1.45
+			GameState.cloak_turns = 0
+		_hurt_enemy(foe, dmg, true)
+		var skill := "Arc-Blades"
+		if GameState.weapon_class() == "blaster":
+			skill = "Marksmanship"
+		elif GameState.weapon_class() == "wand":
+			skill = "Electromancy"
+		var gained := GameState.try_gain_skill(skill)
+		if gained > 0.0:
+			_float("+%.1f %s" % [gained, skill], foe["actor"].position, UIKit.COBALT)
+	else:
+		_float("Miss", foe["actor"].position, UIKit.MUTED)
+	_end_player_turn()
+	busy = false
+
+
+func _use_hotbar(index: int) -> void:
+	if busy or index < 0 or index >= GameState.hotbar.size():
+		return
+	var ability_id := str(GameState.hotbar[index])
+	if ability_id.is_empty():
+		return
+	var data: Dictionary = GameData.ABILITIES.get(ability_id, {})
+	if data.is_empty():
+		return
+	if GameState.cooldown_of(ability_id) > 0:
+		_set_status("%s is cooling down." % str(data.get("name", ability_id)))
+		return
+	var cost := GameState.energy_cost(int(data.get("cost", 0)))
+	if GameState.mana < float(cost):
+		_set_status("Not enough energy.")
+		return
+	if bool(data.get("needs_wand", false)) and not GameState.has_wand():
+		_set_status("Electromancy requires an electric wand or arc staff.")
+		return
+	var rng := int(data.get("range", 0))
+	if rng <= 0:
+		_resolve_ability(ability_id, player_tile)
+	else:
+		pending_ability = ability_id
+		_set_status("Choose a target tile for %s." % str(data.get("name", ability_id)))
+
+
+func _resolve_ability(ability_id: String, tile: Vector2i) -> void:
+	var data: Dictionary = GameData.ABILITIES.get(ability_id, {})
+	if data.is_empty():
+		return
+	busy = true
+	var cost := GameState.energy_cost(int(data.get("cost", 0)))
+	GameState.mana = maxf(0.0, GameState.mana - float(cost))
+	GameState.set_cooldown(ability_id, int(data.get("cooldown", 0)))
+	if not instant:
+		await player_actor.play_cast()
+	_spawn_fx(ability_id, player_actor.position, Grid.tile_to_world(tile))
+	match ability_id:
+		"knockback":
+			_ability_knockback(tile)
+		"cleave":
+			_ability_cleave()
+		"chain_lightning":
+			_ability_chain(tile)
+		"arc_beam":
+			_ability_beam(tile)
+		"energy_shield":
+			GameState.shield_turns = 4
+			_set_status("Energy shield humming.")
+		"flame_jet":
+			_ability_cone(tile, 11.0, true)
+		"acid_cloud":
+			clouds.append({"tile": tile, "turns": 3, "damage": 6.0})
+			_ability_hit_tile(tile, 8.0)
+		"void_vortex":
+			_ability_vortex(tile)
+		"frost_spikes":
+			_ability_hit_tile(tile, 12.0)
+			var foe := _enemy_at(tile)
+			if not foe.is_empty():
+				foe["daze"] = 1
+		"shadow_cloak":
+			GameState.cloak_turns = 4
+			_set_status("Shadow cloak settles.")
+		"solar_burst":
+			_ability_ring(player_tile, 2, 13.0)
+		"auto_turret":
+			turrets.append({"tile": tile, "turns": 6})
+			_set_status("Auto-turret deployed.")
+		"shockwave_ring":
+			_ability_ring(player_tile, 1, 9.0)
+			_ability_knock_ring()
+		"medkit_heal":
+			GameState.hp = minf(GameState.max_hp(), GameState.hp + 24.0)
+			GameState.pain = maxf(0.0, GameState.pain - 12.0)
+			_float("+HP", player_actor.position, UIKit.OK)
+		_:
+			_ability_hit_tile(tile, 10.0)
+	var gained := GameState.try_gain_skill(str(data.get("skill", "Tactics & Defense")))
+	if gained > 0.0:
+		_float("+%.1f" % gained, player_actor.position, UIKit.COBALT)
+	_end_player_turn()
+	busy = false
+	if hud:
+		hud.refresh()
+
+
+func _ability_knockback(tile: Vector2i) -> void:
+	var foe := _enemy_at(tile)
+	if foe.is_empty() or Grid.chebyshev(player_tile, tile) > 1:
+		_set_status("No adjacent foe to slam.")
+		return
+	var dir: Vector2i = tile - player_tile
+	if dir == Vector2i.ZERO:
+		dir = Vector2i(1, 0)
+	dir = Vector2i(signi(dir.x), signi(dir.y))
+	var dest: Vector2i = tile + dir
+	_hurt_enemy(foe, GameState.weapon_damage() + 4.0, true)
+	if _can_stand(dest) and _enemy_at(dest).is_empty():
+		foe["tile"] = dest
+		foe["actor"].position = Grid.tile_to_world(dest)
+	else:
+		foe["daze"] = 2
+		_hurt_enemy(foe, 8.0, false)
+		_float("Slam!", foe["actor"].position, UIKit.AMBER)
+
+
+func _ability_cleave() -> void:
+	for foe in enemies:
+		if bool(foe.get("alive", false)) and Grid.chebyshev(player_tile, foe["tile"]) == 1:
+			_hurt_enemy(foe, GameState.weapon_damage() * 0.85, true)
+
+
+func _ability_chain(tile: Vector2i) -> void:
+	var first := _enemy_at(tile)
+	if first.is_empty():
+		first = _nearest_enemy(tile, 2)
+	if first.is_empty():
+		return
+	_hurt_enemy(first, 14.0 + GameState.skill_value("Electromancy") * 0.08, false)
+	var hops := 0
+	for foe in enemies:
+		if hops >= 2:
+			break
+		if not bool(foe.get("alive", false)) or foe == first:
+			continue
+		if Grid.chebyshev(first["tile"], foe["tile"]) <= 3:
+			_spawn_fx("chain_lightning", first["actor"].position, foe["actor"].position)
+			_hurt_enemy(foe, 10.0, false)
+			hops += 1
+
+
+func _ability_beam(tile: Vector2i) -> void:
+	var line := Grid.bresenham(player_tile, tile)
+	for step in line:
+		if step == player_tile:
+			continue
+		if game_map.blocks_los(step):
+			break
+		_ability_hit_tile(step, 13.0 + GameState.skill_value("Electromancy") * 0.06)
+
+
+func _ability_cone(tile: Vector2i, dmg: float, pain: bool) -> void:
+	var dir: Vector2i = tile - player_tile
+	for foe in enemies:
+		if not bool(foe.get("alive", false)):
+			continue
+		var d: Vector2i = foe["tile"] - player_tile
+		if Grid.chebyshev(player_tile, foe["tile"]) <= 3 and signi(d.x) == signi(dir.x) and signi(d.y) == signi(dir.y):
+			_hurt_enemy(foe, dmg, true)
+			if pain:
+				GameState.pain += 0.0
+
+
+func _ability_vortex(tile: Vector2i) -> void:
+	for foe in enemies:
+		if not bool(foe.get("alive", false)):
+			continue
+		if Grid.chebyshev(tile, foe["tile"]) <= 2:
+			_hurt_enemy(foe, 11.0, false)
+			var foe_tile: Vector2i = foe["tile"]
+			var pull: Vector2i = tile - foe_tile
+			var dest: Vector2i = foe["tile"] + Vector2i(signi(pull.x), signi(pull.y))
+			if _can_stand(dest) and _enemy_at(dest).is_empty() and dest != player_tile:
+				foe["tile"] = dest
+				foe["actor"].position = Grid.tile_to_world(dest)
+
+
+func _ability_ring(center: Vector2i, radius: int, dmg: float) -> void:
+	for foe in enemies:
+		if bool(foe.get("alive", false)) and Grid.chebyshev(center, foe["tile"]) <= radius and foe["tile"] != center:
+			_hurt_enemy(foe, dmg, false)
+
+
+func _ability_knock_ring() -> void:
+	for foe in enemies:
+		if not bool(foe.get("alive", false)):
+			continue
+		if Grid.chebyshev(player_tile, foe["tile"]) == 1:
+			var dir: Vector2i = foe["tile"] - player_tile
+			var dest: Vector2i = foe["tile"] + Vector2i(signi(dir.x), signi(dir.y))
+			if _can_stand(dest) and _enemy_at(dest).is_empty():
+				foe["tile"] = dest
+				foe["actor"].position = Grid.tile_to_world(dest)
+			else:
+				foe["daze"] = 2
+				_hurt_enemy(foe, 6.0, false)
+
+
+func _ability_hit_tile(tile: Vector2i, dmg: float) -> void:
+	var foe := _enemy_at(tile)
+	if not foe.is_empty():
+		_hurt_enemy(foe, dmg, false)
+
+
+func _hurt_enemy(foe: Dictionary, dmg: float, slash: bool) -> void:
+	if foe.is_empty() or not bool(foe.get("alive", false)):
+		return
+	foe["hp"] = float(foe["hp"]) - dmg
+	foe["state"] = "hostile"
+	if foe["actor"]:
+		foe["actor"].set_alert("hostile")
+		foe["actor"].play_hit(player_actor.position)
+	_float("-%d" % int(round(dmg)), foe["actor"].position, UIKit.DANGER)
+	if slash and randf() < 0.3:
+		_float("Bleed", foe["actor"].position + Vector2(0, -12), UIKit.HP)
+	if float(foe["hp"]) <= 0.0:
+		_kill_enemy(foe)
+
+
+func _kill_enemy(foe: Dictionary) -> void:
+	foe["alive"] = false
+	var key := str(foe["data"].get("key", ""))
+	GameState.mark_enemy_defeated(key)
+	var encounter := str(foe["data"].get("encounter", ""))
+	var credits := int(round(float(foe["stats"].get("credits", 8)) * GameState.credit_multiplier()))
+	GameState.credits += credits
+	GameState.add_item("scrap_metal")
+	if randf() < 0.25:
+		GameState.add_item("bandage")
+	loot_piles.append({"tile": foe["tile"], "credits": credits})
+	_float("+%d CR" % credits, foe["actor"].position, UIKit.AMBER)
+	if not instant and foe["actor"]:
+		foe["actor"].play_death()
+	elif foe["actor"]:
+		foe["actor"].visible = false
+	_check_encounter_clear(encounter)
+	if arena_id != "" and encounter.begins_with("arena"):
+		GameState.credits += arena_wager * 2
+		_set_status("Arena victory. Wager paid %d CR." % (arena_wager * 2))
+		arena_id = ""
+		arena_wager = 0
+	GameState.changed.emit()
+
+
+func _check_encounter_clear(encounter: String) -> void:
+	if encounter.is_empty() or encounter == "fauna":
+		return
+	for foe in enemies:
+		if bool(foe.get("alive", false)) and str(foe["data"].get("encounter", "")) == encounter:
+			return
+	GameState.note_combat_victory(encounter)
+
+
+func _player_wait() -> void:
+	if busy:
+		return
+	path.clear()
+	_end_player_turn()
+
+
+func _player_rest() -> void:
+	if busy:
+		return
+	if _hostile_nearby(8):
+		_set_status("Cannot rest while hostiles are near.")
+		return
+	_set_status(GameState.rest_until_healed())
+	if hud:
+		hud.refresh()
+
+
+func _swap_loadout() -> void:
+	_set_status(GameState.swap_loadout())
+	if hud:
+		hud.refresh()
+
+
+func _end_player_turn() -> void:
+	_tick_hazards()
+	var notes := GameState.tick_body()
+	for note in notes:
+		_float(str(note), player_actor.position, UIKit.HP)
+	_enemy_turns()
+	_turret_turns()
+	_refresh_vision()
+	if GameState.hp <= 0.0:
+		_player_died()
+	if hud:
+		hud.refresh()
+	SaveManager.autosave()
+
+
+func _tick_hazards() -> void:
+	for i in range(clouds.size() - 1, -1, -1):
+		var cloud: Dictionary = clouds[i]
+		cloud["turns"] = int(cloud["turns"]) - 1
+		_ability_hit_tile(cloud["tile"], float(cloud.get("damage", 5.0)))
+		if player_tile == cloud["tile"]:
+			GameState.apply_hit(float(cloud.get("damage", 5.0)), "torso", false)
+		if int(cloud["turns"]) <= 0:
+			clouds.remove_at(i)
+	for i in range(turrets.size() - 1, -1, -1):
+		turrets[i]["turns"] = int(turrets[i]["turns"]) - 1
+		if int(turrets[i]["turns"]) <= 0:
+			turrets.remove_at(i)
+
+
+func _turret_turns() -> void:
+	for turret in turrets:
+		var best := _nearest_enemy(turret["tile"], 5)
+		if best.is_empty():
+			continue
+		_spawn_fx("auto_turret", Grid.tile_to_world(turret["tile"]), best["actor"].position)
+		_hurt_enemy(best, 8.0, false)
+
+
+func _enemy_turns() -> void:
+	for foe in enemies:
+		if not bool(foe.get("alive", false)):
+			continue
+		if int(foe.get("daze", 0)) > 0:
+			foe["daze"] = int(foe["daze"]) - 1
+			continue
+		_update_awareness(foe)
+		var state := str(foe.get("state", "unaware"))
+		if state == "unaware":
+			_patrol(foe)
+		elif state == "alert":
+			_investigate(foe)
+		else:
+			_hostile_act(foe)
+
+
+func _update_awareness(foe: Dictionary) -> void:
+	var vision := int(foe["stats"].get("vision", 6))
+	if GameState.cloak_turns > 0:
+		vision = maxi(2, vision - 3)
+	var sees := Grid.chebyshev(foe["tile"], player_tile) <= vision and Grid.has_los(foe["tile"], player_tile, func(t: Vector2i) -> bool: return game_map.blocks_los(t))
+	if sees:
+		foe["state"] = "hostile"
+		foe["alert_tile"] = player_tile
+		if foe["actor"]:
+			foe["actor"].set_alert("hostile")
+	elif str(foe.get("state", "")) == "hostile":
+		foe["state"] = "alert"
+		if foe["actor"]:
+			foe["actor"].set_alert("alert")
+	elif str(foe.get("state", "")) == "alert" and foe["tile"] == foe.get("alert_tile", foe["tile"]):
+		foe["state"] = "unaware"
+		if foe["actor"]:
+			foe["actor"].set_alert("unaware")
+
+
+func _patrol(foe: Dictionary) -> void:
+	if randf() > 0.45:
+		return
+	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	dirs.shuffle()
+	for d in dirs:
+		var dest: Vector2i = foe["tile"] + d
+		if Grid.chebyshev(dest, foe["home"]) <= 3 and _enemy_can_stand(dest):
+			_move_enemy(foe, dest)
+			return
+
+
+func _investigate(foe: Dictionary) -> void:
+	var goal: Vector2i = foe.get("alert_tile", foe["home"])
+	_step_enemy_toward(foe, goal)
+
+
+func _hostile_act(foe: Dictionary) -> void:
+	var dist := Grid.chebyshev(foe["tile"], player_tile)
+	var reach := int(foe["stats"].get("attack_range", 1))
+	if float(foe["hp"]) < float(foe["max_hp"]) * 0.25 and not bool(foe["stats"].get("boss", false)):
+		if randf() < 0.4:
+			_step_enemy_toward(foe, foe["home"])
+			return
+	if dist <= reach and Grid.has_los(foe["tile"], player_tile, func(t: Vector2i) -> bool: return game_map.blocks_los(t)):
+		_enemy_attack(foe)
+		return
+	_step_enemy_toward(foe, player_tile)
+
+
+func _enemy_attack(foe: Dictionary) -> void:
+	if foe["actor"] and not instant:
+		if bool(foe["stats"].get("caster", false)):
+			foe["actor"].play_cast()
+			_spawn_fx("arc_beam" if str(foe["stats"].get("sprite", "")) != "brute_hexer" else "void_vortex", foe["actor"].position, player_actor.position)
+		else:
+			foe["actor"].play_attack(player_actor.position)
+	var dmg := float(foe["stats"].get("damage", 8))
+	var result := GameState.apply_hit(dmg, "", not bool(foe["stats"].get("caster", false)))
+	player_actor.play_hit(foe["actor"].position)
+	_float("-%d" % int(round(float(result.get("damage", dmg)))), player_actor.position, UIKit.DANGER)
+	for effect in result.get("effects", []):
+		_float(str(effect), player_actor.position + Vector2(0, -14), UIKit.AMBER)
+
+
+func _step_enemy_toward(foe: Dictionary, goal: Vector2i) -> void:
+	var path_e := Grid.astar(foe["tile"], goal, func(t: Vector2i) -> bool: return _enemy_can_stand(t) or t == goal, 200)
+	if path_e.is_empty():
+		return
+	var nxt: Vector2i = path_e[0]
+	if nxt == player_tile:
+		return
+	if _enemy_can_stand(nxt):
+		_move_enemy(foe, nxt)
+
+
+func _move_enemy(foe: Dictionary, dest: Vector2i) -> void:
+	foe["tile"] = dest
+	if foe["actor"]:
+		foe["actor"].face_toward(Grid.tile_to_world(dest) - foe["actor"].position)
+		if instant:
+			foe["actor"].position = Grid.tile_to_world(dest)
+		else:
+			foe["actor"].play_walk_to(Grid.tile_to_world(dest))
+
+
+func _refresh_vision() -> void:
+	var radius := GameData.VISION
+	if str(GameState.equipment.get("backpack", "")) == "glow_backpack":
+		radius += 1
+	tiles.compute_vision(player_tile, radius)
+	for npc in npcs:
+		var vis := tiles.is_visible_tile(npc["tile"]) or tiles.is_explored(npc["tile"])
+		if npc.get("actor"):
+			npc["actor"].visible = tiles.is_visible_tile(npc["tile"])
+		elif npc.get("prop"):
+			npc["prop"].visible = vis
+	for foe in enemies:
+		if foe.get("actor"):
+			foe["actor"].visible = bool(foe.get("alive", false)) and tiles.is_visible_tile(foe["tile"])
+	for prop in props:
+		if prop.get("node"):
+			prop["node"].visible = tiles.is_explored(prop["tile"])
+			prop["node"].modulate = Color.WHITE if tiles.is_visible_tile(prop["tile"]) else Color(0.4, 0.38, 0.36)
+
+
+func _refresh_threat() -> void:
+	if threat_label == null:
+		return
+	var hostile := 0
+	var alert := 0
+	for foe in enemies:
+		if not bool(foe.get("alive", false)):
+			continue
+		if str(foe.get("state", "")) == "hostile":
+			hostile += 1
+		elif str(foe.get("state", "")) == "alert":
+			alert += 1
+	if hostile > 0:
+		threat_label.text = "THREAT  ! x%d" % hostile
+		threat_label.add_theme_color_override("font_color", UIKit.DANGER)
+	elif alert > 0:
+		threat_label.text = "ALERT  ? x%d" % alert
+		threat_label.add_theme_color_override("font_color", UIKit.AMBER)
+	else:
+		threat_label.text = "Calm"
+		threat_label.add_theme_color_override("font_color", UIKit.OK)
+
+
+func _interact_nearest() -> void:
+	for d in Grid.neighbors8(player_tile) + [player_tile]:
+		if _interact_tile(d):
+			return
+	_set_status("Nothing in reach.")
+
+
+func _interact_tile(tile: Vector2i) -> bool:
+	if Grid.chebyshev(player_tile, tile) > 1 and tile != player_tile:
+		if _npc_at(tile) != null or _interactable_at(tile):
+			_begin_path(tile)
+			return true
+		return false
+	var npc = _npc_at(tile)
+	if npc != null:
+		_open_npc(str(npc["data"].get("id", "")))
+		return true
+	for prop in props:
+		if prop["tile"] != tile:
+			continue
+		if bool(prop.get("salvage", false)):
+			_salvage()
+			return true
+		if bool(prop.get("container", false)):
+			_open_container(prop)
+			return true
+		if bool(prop.get("ship", false)):
+			_open_npc("shuttle")
+			return true
+	if game_map.doors.has(tile):
+		_set_status("The hatch cycles.")
+		_end_player_turn()
+		return true
+	if loot_piles.size() > 0:
+		for pile in loot_piles:
+			if pile["tile"] == tile:
+				_set_status("You gather the drop.")
+				return true
+	return false
+
+
+func _interactable_at(tile: Vector2i) -> bool:
+	for prop in props:
+		if prop["tile"] == tile and (bool(prop.get("salvage", false)) or bool(prop.get("container", false)) or bool(prop.get("ship", false))):
+			return true
+	return game_map.doors.has(tile)
+
+
+func _open_container(prop: Dictionary) -> void:
+	var data: Dictionary = prop["data"]
+	if bool(data.get("opened", false)):
+		_set_status("The container is empty.")
+		return
+	data["opened"] = true
+	for item_id in data.get("loot", []):
+		GameState.add_item(str(item_id))
+	_set_status("You loot the container.")
+	_end_player_turn()
+
+
+func _salvage() -> void:
+	var skill := GameState.skill_value("Salvage & Mining")
+	var roll := randf() * 100.0
+	GameState.try_gain_skill("Salvage & Mining")
+	if roll < 18.0 + skill * 0.4:
+		GameState.add_item("energy_core")
+		GameState.note_salvage_core()
+		_set_status("Energy Core recovered.")
+	elif roll < 70.0 + skill * 0.2:
+		GameState.add_item("scrap_metal")
+		GameState.add_item("scrap_metal")
+		_set_status("Salvage haul: Scrap Metal x2.")
+	else:
+		_set_status("The node is stripped slag.")
+	_end_player_turn()
+
+
+func _open_npc(id: String) -> void:
+	path.clear()
+	dialogue.open_npc(id)
+
+
+func _on_dialogue_closed() -> void:
+	pass
+
+
+func _check_portal() -> void:
+	if not game_map.portals.has(player_tile):
+		return
+	var portal: Dictionary = game_map.portals[player_tile]
+	if bool(portal.get("need_apartment", false)) and not GameState.apartment_owned:
+		_set_status("This hatch is sealed. Buy a Personal Apartment first.")
+		return
+	if bool(portal.get("shuttle", false)):
+		var result := GameState.travel_to_zone(str(portal.get("zone", "station")))
+		_set_status(result)
+		if result.begins_with("Shuttle fare"):
+			return
+	change_zone(str(portal.get("zone", "station")), portal.get("spawn", Vector2i(-1, -1)))
+
+
+func change_zone(next_zone: String, spawn_tile: Vector2i = Vector2i(-1, -1)) -> void:
+	GameState.world_zone = next_zone
+	GameState.player_tx = spawn_tile.x if spawn_tile.x >= 0 else 0
+	GameState.player_ty = spawn_tile.y if spawn_tile.y >= 0 else 0
+	GameState.player_x = 0.0
+	GameState.player_y = 0.0
+	SaveManager.autosave()
+	get_tree().get_first_node_in_group("main").show_free_roam()
+
+
+func _begin_arena(enemy_id: String, wager: int) -> void:
+	arena_id = enemy_id
+	arena_wager = wager
+	var tile := _open_tile_near(player_tile)
+	_spawn_enemy({"key": "arena_%s_%d" % [enemy_id, GameState.world_turn], "id": enemy_id, "tile": tile, "encounter": "arena_%s" % enemy_id})
+	_set_status("Arena bout begins on the same deck.")
+	_refresh_vision()
+
+
+func _player_died() -> void:
+	GameState.defeat_penalty()
+	get_tree().get_first_node_in_group("main").show_station()
+
+
+func _can_stand(tile: Vector2i) -> bool:
+	if not game_map.is_walkable(tile):
+		return false
+	if tile != player_tile and not _enemy_at(tile).is_empty():
+		return false
+	if _npc_at(tile) != null:
+		return false
+	for prop in props:
+		if prop["tile"] == tile and bool(prop.get("data", {}).get("blocking", true)):
+			if bool(prop.get("salvage", false)) or bool(prop.get("container", false)) or bool(prop.get("ship", false)):
+				return false
+			if bool(prop.get("data", {}).get("blocking", false)):
+				return false
+	var blocked := game_map.occupant_block_tiles()
+	if blocked.has(tile):
+		return false
+	return true
+
+
+func _enemy_can_stand(tile: Vector2i) -> bool:
+	if not game_map.is_walkable(tile) or tile == player_tile:
+		return false
+	if not _enemy_at(tile).is_empty():
+		return false
+	if game_map.occupant_block_tiles().has(tile):
+		return false
+	return true
+
+
+func _enemy_at(tile: Vector2i) -> Dictionary:
+	for foe in enemies:
+		if bool(foe.get("alive", false)) and foe["tile"] == tile:
+			return foe
+	return {}
+
+
+func _npc_at(tile: Vector2i):
+	for npc in npcs:
+		if npc["tile"] == tile:
+			return npc
+	return null
+
+
+func _nearest_enemy(tile: Vector2i, radius: int) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d := 999
+	for foe in enemies:
+		if not bool(foe.get("alive", false)):
+			continue
+		var d := Grid.chebyshev(tile, foe["tile"])
+		if d <= radius and d < best_d:
+			best_d = d
+			best = foe
+	return best
+
+
+func _nearest_stand(tile: Vector2i) -> Vector2i:
+	for radius in range(1, 6):
+		for y in range(tile.y - radius, tile.y + radius + 1):
+			for x in range(tile.x - radius, tile.x + radius + 1):
+				var t := Vector2i(x, y)
+				if _can_stand(t):
+					return t
+	return player_tile
+
+
+func _open_tile_near(tile: Vector2i) -> Vector2i:
+	for n in Grid.neighbors8(tile):
+		if _can_stand(n):
+			return n
+	return tile + Vector2i(1, 0)
+
+
+func _hostile_in_los() -> bool:
+	for foe in enemies:
+		if bool(foe.get("alive", false)) and str(foe.get("state", "")) == "hostile":
+			return true
+		if bool(foe.get("alive", false)):
+			var vision := int(foe["stats"].get("vision", 6))
+			if Grid.chebyshev(foe["tile"], player_tile) <= vision and Grid.has_los(foe["tile"], player_tile, func(t: Vector2i) -> bool: return game_map.blocks_los(t)):
+				return true
+	return false
+
+
+func _hostile_nearby(radius: int) -> bool:
+	for foe in enemies:
+		if bool(foe.get("alive", false)) and Grid.chebyshev(foe["tile"], player_tile) <= radius:
+			if game_map.zone_id == "station" or game_map.zone_id == "apartment":
+				continue
+			return true
+	return false
+
+
+func _spawn_fx(kind: String, origin: Vector2, target: Vector2) -> void:
+	if instant:
+		return
+	var fx := CombatFx.new()
+	fx_layer.add_child(fx)
+	fx.burst(kind, origin, target)
+
+
+func _float(text: String, at: Vector2, color: Color) -> void:
+	var lab := Label.new()
+	lab.text = text
+	lab.position = at + Vector2(-12, -36)
+	lab.add_theme_font_size_override("font_size", 13)
+	lab.add_theme_color_override("font_color", color)
+	lab.z_index = 20
+	fx_layer.add_child(lab)
+	floaters.append({"node": lab, "life": 0.8})
+
+
+func _update_floaters(delta: float) -> void:
+	for i in range(floaters.size() - 1, -1, -1):
+		var f: Dictionary = floaters[i]
+		f["life"] = float(f["life"]) - delta
+		var node: Label = f["node"]
+		node.position.y -= 18.0 * delta
+		node.modulate.a = clampf(float(f["life"]) / 0.8, 0.0, 1.0)
+		if float(f["life"]) <= 0.0:
+			node.queue_free()
+			floaters.remove_at(i)
+
+
+func _set_status(text: String) -> void:
+	if status_label:
+		status_label.text = text
+	if hud:
+		hud.refresh()
+	if dialogue:
+		dialogue.refresh()
+
+
+func _to_title() -> void:
+	get_tree().get_first_node_in_group("main").show_title()
+
+
+func debug_player_pos() -> Vector2:
+	return player_actor.position if player_actor else Vector2.ZERO
+
+
+func debug_player_tile() -> Vector2i:
+	return player_tile
+
+
+func debug_nudge(dir: Vector2, steps: int = 1) -> void:
+	var step := Vector2i(int(signf(dir.x)), int(signf(dir.y)))
+	if step == Vector2i.ZERO:
+		step = Vector2i(1, 0)
+	for _i in steps:
+		var dest := player_tile + step
+		if _can_stand(dest):
+			player_tile = dest
+			player_actor.position = Grid.tile_to_world(dest)
+			GameState.remember_world(game_map.zone_id, player_actor.position, player_tile)
+			_end_player_turn()
+		else:
+			var found := false
+			for n in Grid.neighbors8(player_tile):
+				if _can_stand(n):
+					player_tile = n
+					player_actor.position = Grid.tile_to_world(n)
+					found = true
+					_end_player_turn()
+					break
+			if not found:
+				break
+	_refresh_vision()
+
+
+func debug_interact(npc_id: String) -> bool:
+	for npc in npcs:
+		if str(npc["data"].get("id", "")) == npc_id:
+			player_tile = npc["tile"] + Vector2i(0, 1)
+			if not game_map.is_walkable(player_tile):
+				player_tile = npc["tile"] + Vector2i(1, 0)
+			player_actor.position = Grid.tile_to_world(player_tile)
+			_open_npc(npc_id)
+			return dialogue.visible
+	return false
+
+
+func debug_path_to(tile: Vector2i) -> int:
+	var p := Grid.astar(player_tile, tile, func(t: Vector2i) -> bool: return game_map.is_walkable(t), 400)
+	return p.size()
+
+
+func debug_has_los(a: Vector2i, b: Vector2i) -> bool:
+	return Grid.has_los(a, b, func(t: Vector2i) -> bool: return game_map.blocks_los(t))
+
+
+func debug_visible_count() -> int:
+	return tiles.visible_tiles.size()
+
+
+func debug_force_zone_combat(zone: String) -> Dictionary:
+	change_zone(zone)
+	return {}
+
+
+func debug_melee_nearest() -> bool:
+	var foe := _nearest_enemy(player_tile, 40)
+	if foe.is_empty():
+		return false
+	player_tile = foe["tile"] + Vector2i(-1, 0)
+	if not game_map.is_walkable(player_tile):
+		player_tile = foe["tile"] + Vector2i(0, 1)
+	player_actor.position = Grid.tile_to_world(player_tile)
+	var hp_before := float(foe["hp"])
+	_hurt_enemy(foe, 12.0, true)
+	_ability_knockback(foe["tile"])
+	return float(foe.get("hp", 0.0)) < hp_before or not bool(foe.get("alive", true))
+
+
+func debug_cast_wand() -> bool:
+	GameState.equipment["main_hand"] = "arc_wand"
+	GameState.equipped_weapon = "arc_wand"
+	if GameState.count_item("arc_wand") <= 0:
+		GameState.add_item("arc_wand")
+	GameState.mana = GameState.max_mana()
+	var foe := _nearest_enemy(player_tile, 20)
+	if foe.is_empty():
+		return GameState.has_wand()
+	player_tile = foe["tile"] + Vector2i(-2, 0)
+	player_actor.position = Grid.tile_to_world(player_tile)
+	var before := float(foe["hp"])
+	_ability_beam(foe["tile"])
+	return float(foe.get("hp", 0.0)) < before or not bool(foe.get("alive", true))
+
+
+func debug_aggro_any() -> bool:
+	for foe in enemies:
+		if bool(foe.get("alive", false)):
+			foe["state"] = "hostile"
+			return true
+	return false

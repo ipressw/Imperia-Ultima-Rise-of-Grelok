@@ -10,22 +10,22 @@ var enter_btn: Button
 
 func _ready() -> void:
 	UIKit.full_rect(self)
-	UIKit.backdrop(self, "night_spaceport", 0.62)
+	UIKit.tiled_backdrop(self, "interior_floor")
 	var root := UIKit.hbox(8)
 	add_child(UIKit.margin(root, 10))
 
 	var left := UIKit.panel()
-	left.custom_minimum_size = Vector2(236, 0)
+	left.custom_minimum_size = Vector2(220, 0)
 	left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	root.add_child(left)
 	var left_v := UIKit.vbox(6)
 	left.add_child(left_v)
 	left_v.add_child(UIKit.label("CHARACTER CREATION", 16, UIKit.AMBER, HORIZONTAL_ALIGNMENT_CENTER))
-	left_v.add_child(UIKit.art_rect("char_creation_spacer", Vector2(220, 280)))
+	left_v.add_child(UIKit.sprite_rect("imperial_knight", Vector2(180, 240)))
 	name_edit = LineEdit.new()
 	name_edit.placeholder_text = "Spacer name"
 	name_edit.max_length = 24
-	name_edit.custom_minimum_size = Vector2(220, 32)
+	name_edit.custom_minimum_size = Vector2(200, 32)
 	left_v.add_child(name_edit)
 
 	var right := UIKit.vbox(6)
@@ -94,7 +94,7 @@ func _refresh_preview() -> void:
 		var btn: Button = skill_buttons[skill]
 		var on := selected.has(skill)
 		btn.text = "%s  (%s)" % [skill, "50.0" if on else "0.0"]
-	var kit: Array = ["Worn Spacer Tunic", "3 Med-Stims", "50 CR"]
+	var kit: Array = ["Tattered Tunic", "Med-Stims", "Bandages", "50 CR"]
 	if selected.size() == 2:
 		var ids: Array = GameData.starter_kit_for(selected)
 		kit.clear()
@@ -102,15 +102,16 @@ func _refresh_preview() -> void:
 		for item_id in ids:
 			counts[item_id] = int(counts.get(item_id, 0)) + 1
 		for item_id in counts.keys():
+			var chip := UIKit.hbox(4)
+			chip.add_child(UIKit.icon_rect(GameData.item_icon_path(str(item_id)), Vector2(28, 28)))
 			var qty := int(counts[item_id])
-			var label := GameData.item_name(str(item_id))
-			kit.append("%s%s" % [label, " x%d" % qty if qty > 1 else ""])
-		kit.append("50 CR")
+			chip.add_child(UIKit.label("%s%s" % [GameData.item_name(str(item_id)), " x%d" % qty if qty > 1 else ""], 12, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, false))
+			preview_box.add_child(chip)
 		enter_btn.disabled = false
 		status_label.text = "Kit locked to %s and %s." % [selected[0], selected[1]]
-	else:
-		enter_btn.disabled = true
-		status_label.text = "Select exactly 2 starting skills."
+		return
+	enter_btn.disabled = true
+	status_label.text = "Select exactly 2 starting skills."
 	for entry in kit:
 		var chip := UIKit.panel()
 		var lab := UIKit.label(str(entry), 12, UIKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER)

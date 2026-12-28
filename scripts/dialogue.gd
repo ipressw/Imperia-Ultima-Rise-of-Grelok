@@ -2,7 +2,7 @@ class_name DialogueOverlay
 extends Control
 
 signal closed
-signal request_combat(encounter: Dictionary)
+signal request_arena(enemy_id: String, wager: int)
 signal request_zone(zone: String)
 signal status_text(text: String)
 
@@ -181,8 +181,7 @@ func _page_vendor(vendor_id: String) -> void:
 	for item_id in vendor.get("stock", []):
 		var data: Dictionary = GameData.item(str(item_id))
 		var row := UIKit.hbox(6)
-		if str(data.get("art", "")) != "":
-			row.add_child(UIKit.art_rect(str(data.get("art")), Vector2(72, 44)))
+		row.add_child(UIKit.icon_rect(GameData.item_icon_path(str(item_id)), Vector2(32, 32)))
 		var info := UIKit.vbox(2)
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_child(UIKit.label(GameData.item_name(str(item_id)), 13, UIKit.AMBER if str(data.get("set", "")) != "" else UIKit.TEXT))
@@ -209,7 +208,11 @@ func _page_shuttle() -> void:
 
 
 func _page_ships() -> void:
-	body.add_child(UIKit.art_rect("night_spaceport", Vector2(240, 72)))
+	var ship_row := UIKit.hbox(6)
+	ship_row.add_child(UIKit.sprite_rect("salvage_tug", Vector2(72, 48)))
+	ship_row.add_child(UIKit.sprite_rect("frontier_gunship", Vector2(72, 48)))
+	ship_row.add_child(UIKit.sprite_rect("starfighter_interceptor", Vector2(72, 48)))
+	body.add_child(ship_row)
 	for ship_id in GameData.SHIPS.keys():
 		var data: Dictionary = GameData.SHIPS[ship_id]
 		var owned := GameState.owned_ships.has(ship_id)
@@ -259,14 +262,14 @@ func _page_apartment_door() -> void:
 
 
 func _page_arena() -> void:
-	_line("1v1 winner-take-all wagers. Combat uses the tactical grid.", UIKit.MUTED)
+	_line("1v1 winner-take-all wagers. The bout happens on this same station deck.", UIKit.MUTED)
 	for bout in GameData.ARENA_BOUTS:
 		_btn(str(bout.get("label", "Bout")), _arena.bind(str(bout.get("id")), int(bout.get("wager", 25))))
 
 
 func _page_lounge() -> void:
-	body.add_child(UIKit.art_rect("night_spaceport", Vector2(240, 72)))
-	_line("Rain-dark transparisteel, quiet talk, cooling engines. Rest for a 1-hour skill-gain buff.", UIKit.TEXT)
+	body.add_child(UIKit.sprite_rect("tavern_keeper", Vector2(90, 120)))
+	_line("Quiet talk, cooling engines, and a warm lantern. Rest for a 1-hour skill-gain buff.", UIKit.TEXT)
 	_btn("Relax in the Lounge", _rest_lounge)
 
 
@@ -395,16 +398,8 @@ func _arena(enemy_id: String, wager: int) -> void:
 		status_text.emit("You need %d CR to cover the wager." % wager)
 		return
 	GameState.credits -= wager
-	request_combat.emit({
-		"id": "arena_%s" % enemy_id,
-		"title": "Arena — %s" % GameData.ENEMIES[enemy_id]["name"],
-		"enemies": [enemy_id],
-		"backdrop": str(GameData.ENEMIES[enemy_id].get("art", "sallet_skirmish")),
-		"can_retreat": true,
-		"arena": true,
-		"wager": wager,
-		"world_key": "",
-	})
+	hide_dialogue()
+	request_arena.emit(enemy_id, wager)
 
 
 func _rest_lounge() -> void:

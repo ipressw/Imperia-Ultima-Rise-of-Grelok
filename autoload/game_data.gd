@@ -5,6 +5,8 @@ const SKILL_CAP := 100.0
 const TOTAL_SKILL_CAP := 700.0
 const STARTING_SKILL := 50.0
 const TRAINER_CAP := 30.0
+const TILE := 48
+const VISION := 10
 
 const SKILLS: Array[String] = [
 	"Electromancy",
@@ -34,272 +36,546 @@ const SKILL_BLURBS := {
 	"Resilience": "Resist plasma shock and recover stamina.",
 }
 
-const ART := {
-	"arid_frontier": "res://assets/art/arid_frontier.jpg",
-	"night_spaceport": "res://assets/art/night_spaceport.jpg",
-	"sallet_skirmish": "res://assets/art/sallet_skirmish.jpg",
-	"cobalt_holo_ui": "res://assets/art/cobalt_holo_ui.jpg",
-	"grelok_boss": "res://assets/art/grelok_boss.jpg",
-	"char_creation_spacer": "res://assets/art/char_creation_spacer.jpg",
-	"space_station_hub": "res://assets/art/space_station_hub.jpg",
+const BODY_PARTS: Array[String] = [
+	"head", "torso", "left_arm", "right_arm", "left_leg", "right_leg",
+]
+
+const TILES := {
+	"station_deck": "res://assets/tiles/station_deck_tile.png",
+	"station_wall": "res://assets/tiles/station_wall_tile.png",
+	"interior_floor": "res://assets/tiles/interior_floor_tile.png",
+	"arid_frontier": "res://assets/tiles/arid_frontier_tile.png",
+	"arid_rock": "res://assets/tiles/arid_rock_tile.png",
+	"zuno_volcanic": "res://assets/tiles/zuno_volcanic_tile.png",
+	"zuno_lava": "res://assets/tiles/zuno_lava_tile.png",
 }
 
-# Item catalog. slot: weapon, armor, consumable, material, misc
+const CHAR_SPRITES := {
+	"imperial_knight": "res://assets/sprites/characters/imperial_knight.png",
+	"engineer_datapad": "res://assets/sprites/characters/engineer_datapad.png",
+	"scrap_tinkerer": "res://assets/sprites/characters/scrap_tinkerer.png",
+	"alien_mystic": "res://assets/sprites/characters/alien_mystic.png",
+	"field_medic": "res://assets/sprites/characters/field_medic.png",
+	"tavern_keeper": "res://assets/sprites/characters/tavern_keeper.png",
+	"spacer_explorer": "res://assets/sprites/characters/spacer_explorer.png",
+	"blind_scribe": "res://assets/sprites/characters/blind_scribe.png",
+	"shipwright_wrench": "res://assets/sprites/characters/shipwright_wrench.png",
+}
+
+const CREATURE_SPRITES := {
+	"warlord_grelok": "res://assets/sprites/creatures/warlord_grelok.png",
+	"brute_raider": "res://assets/sprites/creatures/brute_raider.png",
+	"brute_hexer": "res://assets/sprites/creatures/brute_hexer.png",
+	"mutant_brute": "res://assets/sprites/creatures/mutant_brute.png",
+	"armored_beetle": "res://assets/sprites/creatures/armored_beetle.png",
+	"spiked_reptile": "res://assets/sprites/creatures/spiked_reptile.png",
+	"spore_beast": "res://assets/sprites/creatures/spore_beast.png",
+	"feral_hound": "res://assets/sprites/creatures/feral_hound.png",
+	"arc_jellyfish": "res://assets/sprites/creatures/arc_jellyfish.png",
+	"rock_crab": "res://assets/sprites/creatures/rock_crab.png",
+	"welding_drone": "res://assets/sprites/creatures/welding_drone.png",
+	"chitin_arachnid": "res://assets/sprites/creatures/chitin_arachnid.png",
+}
+
+const PROP_SPRITES := {
+	"arc_coil_tower": "res://assets/sprites/props/arc_coil_tower.png",
+	"barrel_pallet": "res://assets/sprites/props/barrel_pallet.png",
+	"brass_orrery": "res://assets/sprites/props/brass_orrery.png",
+	"bunk_bed": "res://assets/sprites/props/bunk_bed.png",
+	"control_console": "res://assets/sprites/props/control_console.png",
+	"crystal_cryotank": "res://assets/sprites/props/crystal_cryotank.png",
+	"forge_brazier": "res://assets/sprites/props/forge_brazier.png",
+	"fuel_crate": "res://assets/sprites/props/fuel_crate.png",
+	"gothic_shrine": "res://assets/sprites/props/gothic_shrine.png",
+	"holo_pedestal": "res://assets/sprites/props/holo_pedestal.png",
+	"imperial_banner": "res://assets/sprites/props/imperial_banner.png",
+	"industrial_tank": "res://assets/sprites/props/industrial_tank.png",
+	"iron_crate": "res://assets/sprites/props/iron_crate.png",
+	"locked_footlocker": "res://assets/sprites/props/locked_footlocker.png",
+	"market_stall": "res://assets/sprites/props/market_stall.png",
+	"mechanic_workbench": "res://assets/sprites/props/mechanic_workbench.png",
+	"medbay_cryopod": "res://assets/sprites/props/medbay_cryopod.png",
+	"potion_shelf": "res://assets/sprites/props/potion_shelf.png",
+	"sandbag_barricade": "res://assets/sprites/props/sandbag_barricade.png",
+	"signpost": "res://assets/sprites/props/signpost.png",
+	"steam_grate": "res://assets/sprites/props/steam_grate.png",
+	"street_lantern": "res://assets/sprites/props/street_lantern.png",
+	"tavern_table": "res://assets/sprites/props/tavern_table.png",
+	"vault_door": "res://assets/sprites/props/vault_door.png",
+}
+
+const SHIP_SPRITES := {
+	"cargo_hauler": "res://assets/sprites/ships/cargo_hauler.png",
+	"frontier_gunship": "res://assets/sprites/ships/frontier_gunship.png",
+	"hover_tank": "res://assets/sprites/ships/hover_tank.png",
+	"rescue_dropship": "res://assets/sprites/ships/rescue_dropship.png",
+	"salvage_tug": "res://assets/sprites/ships/salvage_tug.png",
+	"starfighter_interceptor": "res://assets/sprites/ships/starfighter_interceptor.png",
+}
+
+const ABILITY_ICONS := {
+	"chain_lightning": "res://assets/icons/abilities/chain_lightning.png",
+	"flame_jet": "res://assets/icons/abilities/flame_jet.png",
+	"acid_cloud": "res://assets/icons/abilities/acid_cloud.png",
+	"energy_shield": "res://assets/icons/abilities/energy_shield.png",
+	"void_vortex": "res://assets/icons/abilities/void_vortex.png",
+	"medkit_heal": "res://assets/icons/abilities/medkit_heal.png",
+	"auto_turret": "res://assets/icons/abilities/auto_turret.png",
+	"arc_beam": "res://assets/icons/abilities/arc_beam.png",
+	"shockwave_ring": "res://assets/icons/abilities/shockwave_ring.png",
+	"shadow_cloak": "res://assets/icons/abilities/shadow_cloak.png",
+	"solar_burst": "res://assets/icons/abilities/solar_burst.png",
+	"frost_spikes": "res://assets/icons/abilities/frost_spikes.png",
+}
+
+const WEAPON_ICONS := {
+	"serrated_blade": "res://assets/icons/weapons/serrated_blade.png",
+	"arc_baton": "res://assets/icons/weapons/arc_baton.png",
+	"wrench_hammer": "res://assets/icons/weapons/wrench_hammer.png",
+	"steam_cleaver": "res://assets/icons/weapons/steam_cleaver.png",
+	"arc_staff": "res://assets/icons/weapons/arc_staff.png",
+	"revolver_pistol": "res://assets/icons/weapons/revolver_pistol.png",
+	"sawed_off_shotgun": "res://assets/icons/weapons/sawed_off_shotgun.png",
+	"crossbow": "res://assets/icons/weapons/crossbow.png",
+	"arc_wand": "res://assets/icons/weapons/arc_wand.png",
+	"scoped_rifle": "res://assets/icons/weapons/scoped_rifle.png",
+	"molten_pickaxe": "res://assets/icons/weapons/molten_pickaxe.png",
+	"curved_dagger": "res://assets/icons/weapons/curved_dagger.png",
+}
+
+const ARMOR_ICONS := {
+	"tattered_tunic": "res://assets/icons/armor/tattered_tunic.png",
+	"scrap_plate": "res://assets/icons/armor/scrap_plate.png",
+	"quilted_vest": "res://assets/icons/armor/quilted_vest.png",
+	"scale_mail": "res://assets/icons/armor/scale_mail.png",
+	"gasmask_hood": "res://assets/icons/armor/gasmask_hood.png",
+	"slatted_helmet": "res://assets/icons/armor/slatted_helmet.png",
+	"goggled_hat": "res://assets/icons/armor/goggled_hat.png",
+	"armored_gorget": "res://assets/icons/armor/armored_gorget.png",
+	"arc_gloves": "res://assets/icons/armor/arc_gloves.png",
+	"combat_boots": "res://assets/icons/armor/combat_boots.png",
+	"riveted_buckler": "res://assets/icons/armor/riveted_buckler.png",
+	"glow_backpack": "res://assets/icons/armor/glow_backpack.png",
+}
+
+const ALL_ASSET_PATHS: Array[String] = [
+	"res://assets/tiles/station_deck_tile.png",
+	"res://assets/tiles/station_wall_tile.png",
+	"res://assets/tiles/interior_floor_tile.png",
+	"res://assets/tiles/arid_frontier_tile.png",
+	"res://assets/tiles/arid_rock_tile.png",
+	"res://assets/tiles/zuno_volcanic_tile.png",
+	"res://assets/tiles/zuno_lava_tile.png",
+	"res://assets/sprites/characters/imperial_knight.png",
+	"res://assets/sprites/characters/engineer_datapad.png",
+	"res://assets/sprites/characters/scrap_tinkerer.png",
+	"res://assets/sprites/characters/alien_mystic.png",
+	"res://assets/sprites/characters/field_medic.png",
+	"res://assets/sprites/characters/tavern_keeper.png",
+	"res://assets/sprites/characters/spacer_explorer.png",
+	"res://assets/sprites/characters/blind_scribe.png",
+	"res://assets/sprites/characters/shipwright_wrench.png",
+	"res://assets/sprites/creatures/warlord_grelok.png",
+	"res://assets/sprites/creatures/brute_raider.png",
+	"res://assets/sprites/creatures/brute_hexer.png",
+	"res://assets/sprites/creatures/mutant_brute.png",
+	"res://assets/sprites/creatures/armored_beetle.png",
+	"res://assets/sprites/creatures/spiked_reptile.png",
+	"res://assets/sprites/creatures/spore_beast.png",
+	"res://assets/sprites/creatures/feral_hound.png",
+	"res://assets/sprites/creatures/arc_jellyfish.png",
+	"res://assets/sprites/creatures/rock_crab.png",
+	"res://assets/sprites/creatures/welding_drone.png",
+	"res://assets/sprites/creatures/chitin_arachnid.png",
+	"res://assets/sprites/props/arc_coil_tower.png",
+	"res://assets/sprites/props/barrel_pallet.png",
+	"res://assets/sprites/props/brass_orrery.png",
+	"res://assets/sprites/props/bunk_bed.png",
+	"res://assets/sprites/props/control_console.png",
+	"res://assets/sprites/props/crystal_cryotank.png",
+	"res://assets/sprites/props/forge_brazier.png",
+	"res://assets/sprites/props/fuel_crate.png",
+	"res://assets/sprites/props/gothic_shrine.png",
+	"res://assets/sprites/props/holo_pedestal.png",
+	"res://assets/sprites/props/imperial_banner.png",
+	"res://assets/sprites/props/industrial_tank.png",
+	"res://assets/sprites/props/iron_crate.png",
+	"res://assets/sprites/props/locked_footlocker.png",
+	"res://assets/sprites/props/market_stall.png",
+	"res://assets/sprites/props/mechanic_workbench.png",
+	"res://assets/sprites/props/medbay_cryopod.png",
+	"res://assets/sprites/props/potion_shelf.png",
+	"res://assets/sprites/props/sandbag_barricade.png",
+	"res://assets/sprites/props/signpost.png",
+	"res://assets/sprites/props/steam_grate.png",
+	"res://assets/sprites/props/street_lantern.png",
+	"res://assets/sprites/props/tavern_table.png",
+	"res://assets/sprites/props/vault_door.png",
+	"res://assets/sprites/ships/cargo_hauler.png",
+	"res://assets/sprites/ships/frontier_gunship.png",
+	"res://assets/sprites/ships/hover_tank.png",
+	"res://assets/sprites/ships/rescue_dropship.png",
+	"res://assets/sprites/ships/salvage_tug.png",
+	"res://assets/sprites/ships/starfighter_interceptor.png",
+	"res://assets/icons/abilities/chain_lightning.png",
+	"res://assets/icons/abilities/flame_jet.png",
+	"res://assets/icons/abilities/acid_cloud.png",
+	"res://assets/icons/abilities/energy_shield.png",
+	"res://assets/icons/abilities/void_vortex.png",
+	"res://assets/icons/abilities/medkit_heal.png",
+	"res://assets/icons/abilities/auto_turret.png",
+	"res://assets/icons/abilities/arc_beam.png",
+	"res://assets/icons/abilities/shockwave_ring.png",
+	"res://assets/icons/abilities/shadow_cloak.png",
+	"res://assets/icons/abilities/solar_burst.png",
+	"res://assets/icons/abilities/frost_spikes.png",
+	"res://assets/icons/weapons/serrated_blade.png",
+	"res://assets/icons/weapons/arc_baton.png",
+	"res://assets/icons/weapons/wrench_hammer.png",
+	"res://assets/icons/weapons/steam_cleaver.png",
+	"res://assets/icons/weapons/arc_staff.png",
+	"res://assets/icons/weapons/revolver_pistol.png",
+	"res://assets/icons/weapons/sawed_off_shotgun.png",
+	"res://assets/icons/weapons/crossbow.png",
+	"res://assets/icons/weapons/arc_wand.png",
+	"res://assets/icons/weapons/scoped_rifle.png",
+	"res://assets/icons/weapons/molten_pickaxe.png",
+	"res://assets/icons/weapons/curved_dagger.png",
+	"res://assets/icons/armor/tattered_tunic.png",
+	"res://assets/icons/armor/scrap_plate.png",
+	"res://assets/icons/armor/quilted_vest.png",
+	"res://assets/icons/armor/scale_mail.png",
+	"res://assets/icons/armor/gasmask_hood.png",
+	"res://assets/icons/armor/slatted_helmet.png",
+	"res://assets/icons/armor/goggled_hat.png",
+	"res://assets/icons/armor/armored_gorget.png",
+	"res://assets/icons/armor/arc_gloves.png",
+	"res://assets/icons/armor/combat_boots.png",
+	"res://assets/icons/armor/riveted_buckler.png",
+	"res://assets/icons/armor/glow_backpack.png",
+]
+
 const ITEMS := {
-	"cracked_arc_wand": {
-		"name": "Cracked Arc-Wand", "slot": "weapon", "weapon_class": "wand",
-		"damage": 9, "defense": 0, "weight": "light", "price": 35, "tier": 0,
-		"desc": "A hairline-fractured starter wand. Still spits a usable spark.",
+	"serrated_blade": {
+		"name": "Serrated Blade", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"damage": 11, "defense": 0, "weight": "light", "price": 40, "range": 1, "icon": "serrated_blade",
+		"desc": "A toothed frontier blade. Honest steel for close work.",
 	},
-	"scrap_blade": {
-		"name": "Scrap Blade", "slot": "weapon", "weapon_class": "blade",
-		"damage": 10, "defense": 0, "weight": "light", "price": 35, "tier": 0,
-		"desc": "A sharpened plate shard wrapped in cable. Honest frontier steel.",
+	"arc_baton": {
+		"name": "Arc Baton", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"damage": 12, "defense": 0, "weight": "light", "price": 55, "range": 1, "icon": "arc_baton",
+		"desc": "Station warden baton that snaps with cobalt current.",
 	},
-	"rusty_blaster": {
-		"name": "Rusty Blaster", "slot": "weapon", "weapon_class": "blaster",
-		"damage": 10, "defense": 0, "weight": "light", "price": 35, "tier": 0,
-		"desc": "Pitted barrel, sticky trigger, still lethal at ten paces.",
+	"wrench_hammer": {
+		"name": "Wrench Hammer", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"damage": 13, "defense": 0, "weight": "medium", "price": 48, "range": 1, "icon": "wrench_hammer",
+		"desc": "Hangar tool turned weapon. Heavy, blunt, reliable.",
 	},
-	"worn_spacer_tunic": {
-		"name": "Worn Spacer Tunic", "slot": "armor", "weapon_class": "",
-		"damage": 0, "defense": 3, "weight": "light", "price": 20, "tier": 0,
+	"steam_cleaver": {
+		"name": "Steam Cleaver", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"damage": 16, "defense": 0, "weight": "medium", "price": 180, "range": 1, "icon": "steam_cleaver",
+		"desc": "Pressurized cleaver that vents scalding steam on impact.",
+	},
+	"arc_staff": {
+		"name": "Arc Staff", "slot": "weapon", "equip": "main_hand", "weapon_class": "wand",
+		"damage": 15, "defense": 0, "weight": "light", "price": 210, "range": 2, "icon": "arc_staff",
+		"desc": "Two-handed staff. Electromancy channels cleanly through the coil.",
+	},
+	"revolver_pistol": {
+		"name": "Revolver Pistol", "slot": "weapon", "equip": "main_hand", "weapon_class": "blaster",
+		"damage": 12, "defense": 0, "weight": "light", "price": 50, "range": 5, "icon": "revolver_pistol",
+		"desc": "Six-shot sidearm. Loud, simple, still lethal.",
+	},
+	"sawed_off_shotgun": {
+		"name": "Sawed-Off Shotgun", "slot": "weapon", "equip": "main_hand", "weapon_class": "blaster",
+		"damage": 18, "defense": 0, "weight": "medium", "price": 190, "range": 3, "icon": "sawed_off_shotgun",
+		"desc": "Short barrel scattergun. Brutal inside three tiles.",
+	},
+	"crossbow": {
+		"name": "Crossbow", "slot": "weapon", "equip": "main_hand", "weapon_class": "blaster",
+		"damage": 14, "defense": 0, "weight": "light", "price": 70, "range": 6, "icon": "crossbow",
+		"desc": "Quiet frontier crossbow. Favored by canyon scouts.",
+	},
+	"arc_wand": {
+		"name": "Arc Wand", "slot": "weapon", "equip": "main_hand", "weapon_class": "wand",
+		"damage": 10, "defense": 0, "weight": "light", "price": 45, "range": 4, "icon": "arc_wand",
+		"desc": "Starter electromancy wand. Required to cast arc-magic.",
+	},
+	"scoped_rifle": {
+		"name": "Scoped Rifle", "slot": "weapon", "equip": "main_hand", "weapon_class": "blaster",
+		"damage": 20, "defense": 0, "weight": "medium", "price": 260, "range": 8, "icon": "scoped_rifle",
+		"desc": "Long-glass rifle for open desert lanes.",
+	},
+	"molten_pickaxe": {
+		"name": "Molten Pickaxe", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"damage": 17, "defense": 0, "weight": "medium", "price": 160, "range": 1, "icon": "molten_pickaxe",
+		"desc": "Mining pick quenched in Zuno slag.",
+	},
+	"curved_dagger": {
+		"name": "Curved Dagger", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"damage": 9, "defense": 0, "weight": "light", "price": 32, "range": 1, "icon": "curved_dagger",
+		"desc": "Light curved knife. Fast, quiet, easy to hide.",
+	},
+	"tattered_tunic": {
+		"name": "Tattered Tunic", "slot": "armor", "equip": "chest", "weapon_class": "",
+		"damage": 0, "defense": 3, "weight": "light", "price": 22, "icon": "tattered_tunic",
 		"desc": "Canvas and scuffed plating. Light enough for a clean mana flow.",
 	},
-	"scrap_buckler": {
-		"name": "Scrap Buckler", "slot": "armor", "weapon_class": "",
-		"damage": 0, "defense": 5, "weight": "medium", "price": 40, "tier": 0,
+	"scrap_plate": {
+		"name": "Scrap Plate", "slot": "armor", "equip": "chest", "weapon_class": "",
+		"damage": 0, "defense": 10, "weight": "heavy", "price": 180, "icon": "scrap_plate",
+		"desc": "Welded plate harness. Heavy armor. Mana regen suffers.",
+	},
+	"quilted_vest": {
+		"name": "Quilted Vest", "slot": "armor", "equip": "chest", "weapon_class": "",
+		"damage": 0, "defense": 5, "weight": "light", "price": 48, "icon": "quilted_vest",
+		"desc": "Padded spacer vest. Honest light protection.",
+	},
+	"scale_mail": {
+		"name": "Scale Mail", "slot": "armor", "equip": "chest", "weapon_class": "",
+		"damage": 0, "defense": 12, "weight": "heavy", "price": 240, "icon": "scale_mail",
+		"desc": "Overlapping scales. Heavy armor with a brutal mana penalty.",
+	},
+	"gasmask_hood": {
+		"name": "Gasmask Hood", "slot": "armor", "equip": "head", "weapon_class": "",
+		"damage": 0, "defense": 3, "weight": "light", "price": 60, "icon": "gasmask_hood",
+		"desc": "Filtered hood for spore clouds and acid mist.",
+	},
+	"slatted_helmet": {
+		"name": "Slatted Helmet", "slot": "armor", "equip": "head", "weapon_class": "",
+		"damage": 0, "defense": 5, "weight": "medium", "price": 90, "icon": "slatted_helmet",
+		"desc": "Slatted visor helm issued to station wardens.",
+	},
+	"goggled_hat": {
+		"name": "Goggled Hat", "slot": "armor", "equip": "head", "weapon_class": "",
+		"damage": 0, "defense": 2, "weight": "light", "price": 36, "icon": "goggled_hat",
+		"desc": "Wide hat and dust goggles for the Arid Frontier.",
+	},
+	"armored_gorget": {
+		"name": "Armored Gorget", "slot": "armor", "equip": "chest", "weapon_class": "",
+		"damage": 0, "defense": 4, "weight": "medium", "price": 75, "icon": "armored_gorget",
+		"desc": "Neck and collar plate. Stacks with a chest harness.",
+	},
+	"arc_gloves": {
+		"name": "Arc Gloves", "slot": "armor", "equip": "hands", "weapon_class": "",
+		"damage": 0, "defense": 2, "weight": "light", "price": 54, "icon": "arc_gloves",
+		"desc": "Insulated gloves that steady electromancy casts.",
+	},
+	"combat_boots": {
+		"name": "Combat Boots", "slot": "armor", "equip": "boots", "weapon_class": "",
+		"damage": 0, "defense": 3, "weight": "medium", "price": 58, "icon": "combat_boots",
+		"desc": "Riveted boots. Help a spacer keep footing after a knockback.",
+	},
+	"riveted_buckler": {
+		"name": "Riveted Buckler", "slot": "armor", "equip": "off_hand", "weapon_class": "",
+		"damage": 0, "defense": 5, "weight": "medium", "price": 44, "icon": "riveted_buckler",
 		"desc": "A dented hatch cover with a welded grip.",
 	},
-	"salvage_cutter": {
-		"name": "Salvage Cutter", "slot": "weapon", "weapon_class": "blade",
-		"damage": 8, "defense": 0, "weight": "light", "price": 30, "tier": 0,
-		"desc": "Industrial cutter. Better at hull plate than dueling, but it bites.",
-	},
-	"patch_cloak": {
-		"name": "Patch Cloak", "slot": "armor", "weapon_class": "",
-		"damage": 0, "defense": 2, "weight": "light", "price": 28, "tier": 0,
-		"desc": "A recon wrap that drinks station light.",
-	},
-	"field_repair_kit": {
-		"name": "Field Repair Kit", "slot": "misc", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 25, "tier": 0,
-		"desc": "Solder, tape, and a prayer. Used by Cyber-Engineering.",
-	},
-	"nav_slate": {
-		"name": "Nav-Slate", "slot": "misc", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 25, "tier": 0,
-		"desc": "A cracked astrogation slate with one working constellation.",
-	},
-	"traders_ledger": {
-		"name": "Trader's Ledger", "slot": "misc", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 25, "tier": 0,
-		"desc": "Columns of debts, favors, and bazaar prices.",
-	},
-	"fortitude_tonic": {
-		"name": "Fortitude Tonic", "slot": "consumable", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 18, "tier": 0,
-		"heal": 18, "stamina": 20,
-		"desc": "Bitter stimulant. Restores a little health and stamina.",
+	"glow_backpack": {
+		"name": "Glow Backpack", "slot": "armor", "equip": "backpack", "weapon_class": "",
+		"damage": 0, "defense": 1, "weight": "light", "price": 80, "icon": "glow_backpack",
+		"desc": "Field pack with a faint cobalt lamp. Extra carry and light.",
 	},
 	"med_stim": {
-		"name": "Med-Stim", "slot": "consumable", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 15, "tier": 0,
-		"heal": 35, "stamina": 0,
-		"desc": "Standard Imperium field stim. Restores 35 HP.",
+		"name": "Med-Stim", "slot": "consumable", "equip": "", "weapon_class": "",
+		"damage": 0, "defense": 0, "weight": "light", "price": 15, "heal": 28, "icon": "medkit_heal",
+		"treat": "stim", "desc": "Standard Imperium field stim. Restores HP.",
+	},
+	"bandage": {
+		"name": "Bandage", "slot": "consumable", "equip": "", "weapon_class": "",
+		"damage": 0, "defense": 0, "weight": "light", "price": 8, "icon": "medkit_heal",
+		"treat": "bandage", "desc": "Stops bleeding on a chosen body part.",
+	},
+	"splint": {
+		"name": "Splint", "slot": "consumable", "equip": "", "weapon_class": "",
+		"damage": 0, "defense": 0, "weight": "light", "price": 12, "icon": "medkit_heal",
+		"treat": "splint", "desc": "Sets a limb injury on an arm or leg.",
+	},
+	"painkillers": {
+		"name": "Painkillers", "slot": "consumable", "equip": "", "weapon_class": "",
+		"damage": 0, "defense": 0, "weight": "light", "price": 10, "icon": "medkit_heal",
+		"treat": "pain", "desc": "Dulls pain so max HP and accuracy recover.",
+	},
+	"trauma_kit": {
+		"name": "Trauma Kit", "slot": "consumable", "equip": "", "weapon_class": "",
+		"damage": 0, "defense": 0, "weight": "light", "price": 40, "heal": 50, "icon": "medkit_heal",
+		"treat": "stim", "desc": "Med-Tech field kit. Restores 50 HP.",
+	},
+	"mana_cell": {
+		"name": "Mana Cell", "slot": "consumable", "equip": "", "weapon_class": "",
+		"damage": 0, "defense": 0, "weight": "light", "price": 28, "mana": 30, "icon": "energy_shield",
+		"desc": "Condensed charge. Restores 30 energy.",
 	},
 	"scrap_metal": {
-		"name": "Scrap Metal", "slot": "material", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 6, "tier": 0,
+		"name": "Scrap Metal", "slot": "material", "equip": "", "weapon_class": "",
+		"damage": 0, "defense": 0, "weight": "light", "price": 6, "icon": "wrench_hammer",
 		"desc": "Frontier scrap. Vendors pay a few credits.",
 	},
 	"energy_core": {
-		"name": "Energy Core", "slot": "material", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 22, "tier": 0,
+		"name": "Energy Core", "slot": "material", "equip": "", "weapon_class": "",
+		"damage": 0, "defense": 0, "weight": "light", "price": 22, "icon": "auto_turret",
 		"desc": "Warm salvaged core. Command bounties ask for these.",
 	},
-	"charged_arc_wand": {
-		"name": "Charged Arc-Wand", "slot": "weapon", "weapon_class": "wand",
-		"damage": 16, "defense": 0, "weight": "light", "price": 180, "tier": 1,
-		"desc": "Station-issue wand with a stable cobalt coil.",
+	"field_repair_kit": {
+		"name": "Field Repair Kit", "slot": "misc", "equip": "", "weapon_class": "",
+		"damage": 0, "defense": 0, "weight": "light", "price": 25, "icon": "wrench_hammer",
+		"desc": "Solder, tape, and a prayer. Used by Cyber-Engineering.",
 	},
-	"voltaic_saber": {
-		"name": "Voltaic Saber", "slot": "weapon", "weapon_class": "blade",
-		"damage": 17, "defense": 0, "weight": "light", "price": 190, "tier": 1,
-		"desc": "A forged arc-blade with a crackling fuller.",
+	"nav_slate": {
+		"name": "Nav-Slate", "slot": "misc", "equip": "", "weapon_class": "",
+		"damage": 0, "defense": 0, "weight": "light", "price": 25, "icon": "crossbow",
+		"desc": "A cracked astrogation slate with one working constellation.",
 	},
-	"frontier_carbine": {
-		"name": "Frontier Carbine", "slot": "weapon", "weapon_class": "blaster",
-		"damage": 17, "defense": 0, "weight": "light", "price": 190, "tier": 1,
-		"desc": "Reliable mid-tier carbine favored by bazaar guards.",
-	},
-	"plated_spacer_vest": {
-		"name": "Plated Spacer Vest", "slot": "armor", "weapon_class": "",
-		"damage": 0, "defense": 8, "weight": "medium", "price": 160, "tier": 1,
-		"desc": "Layered plates over canvas. Honest protection.",
-	},
-	"coil_staff": {
-		"name": "Cobalt Coil Staff", "slot": "weapon", "weapon_class": "wand",
-		"damage": 22, "defense": 0, "weight": "light", "price": 420, "tier": 2,
-		"desc": "Two-handed staff. Electromancy channels cleanly through the coil.",
-	},
-	"arc_glaive": {
-		"name": "Arc Glaive", "slot": "weapon", "weapon_class": "blade",
-		"damage": 23, "defense": 0, "weight": "medium", "price": 430, "tier": 2,
-		"desc": "Long voltaic glaive used by station wardens.",
-	},
-	"heavy_repeater": {
-		"name": "Heavy Repeater", "slot": "weapon", "weapon_class": "blaster",
-		"damage": 23, "defense": 0, "weight": "medium", "price": 440, "tier": 2,
-		"desc": "Squad repeater. Hungry for charge packs, generous with damage.",
-	},
-	"warden_mail": {
-		"name": "Warden Mail", "slot": "armor", "weapon_class": "",
-		"damage": 0, "defense": 13, "weight": "heavy", "price": 400, "tier": 2,
-		"desc": "Heavy station mail. Mana regen suffers under the plates.",
-	},
-	"trauma_kit": {
-		"name": "Trauma Kit", "slot": "consumable", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 40, "tier": 1,
-		"heal": 60, "stamina": 10,
-		"desc": "Med-Tech field kit. Restores 60 HP.",
-	},
-	"mana_cell": {
-		"name": "Mana Cell", "slot": "consumable", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 28, "tier": 1,
-		"heal": 0, "mana": 30,
-		"desc": "Condensed charge. Restores 30 mana.",
-	},
-	# High-tier sets — concept art reserved as obtainable gear.
-	"frontier_bastion_rifle": {
-		"name": "Frontier Bastion Carbine", "slot": "weapon", "weapon_class": "blaster",
-		"damage": 30, "defense": 0, "weight": "medium", "price": 980, "tier": 3,
-		"set": "Frontier Bastion", "art": "arid_frontier",
-		"desc": "Sand-sealed carbine of the Bastion garrison.",
-	},
-	"frontier_bastion_plate": {
-		"name": "Frontier Bastion Plate", "slot": "armor", "weapon_class": "",
-		"damage": 0, "defense": 18, "weight": "heavy", "price": 1100, "tier": 3,
-		"set": "Frontier Bastion", "art": "arid_frontier",
-		"desc": "Bronze-sand plate from the Arid Frontier. Heavy, stubborn, reliable.",
-	},
-	"nightport_saber": {
-		"name": "Nightport Arc-Saber", "slot": "weapon", "weapon_class": "blade",
-		"damage": 32, "defense": 0, "weight": "light", "price": 1250, "tier": 4,
-		"set": "Nightport Vanguard", "art": "night_spaceport",
-		"desc": "Violet arc-saber issued to Nightport Vanguard patrols.",
-	},
-	"nightport_coat": {
-		"name": "Nightport Vanguard Coat", "slot": "armor", "weapon_class": "",
-		"damage": 0, "defense": 16, "weight": "medium", "price": 1180, "tier": 4,
-		"set": "Nightport Vanguard", "art": "night_spaceport",
-		"desc": "Hangar coat lined with shock weave. Medium weight.",
-	},
-	"sallet_glaive": {
-		"name": "Sallet Warden Glaive", "slot": "weapon", "weapon_class": "blade",
-		"damage": 34, "defense": 0, "weight": "medium", "price": 1480, "tier": 4,
-		"set": "Sallet Warden", "art": "sallet_skirmish",
-		"desc": "Arena-proven glaive of the slatted-sallet wardens.",
-	},
-	"sallet_plate": {
-		"name": "Sallet Warden Plate", "slot": "armor", "weapon_class": "",
-		"damage": 0, "defense": 20, "weight": "heavy", "price": 1520, "tier": 4,
-		"set": "Sallet Warden", "art": "sallet_skirmish",
-		"desc": "Chevron knight-sallet harness. Heavy armor.",
-	},
-	"cobalt_staff": {
-		"name": "Cobalt Holo-Staff", "slot": "weapon", "weapon_class": "wand",
-		"damage": 36, "defense": 0, "weight": "light", "price": 1760, "tier": 5,
-		"set": "Cobalt Holo-Plate", "art": "cobalt_holo_ui",
-		"desc": "Holo-steel staff tuned to cobalt arc harmonics.",
-	},
-	"cobalt_plate": {
-		"name": "Cobalt Holo-Plate", "slot": "armor", "weapon_class": "",
-		"damage": 0, "defense": 19, "weight": "medium", "price": 1840, "tier": 5,
-		"set": "Cobalt Holo-Plate", "art": "cobalt_holo_ui",
-		"desc": "Holo-steel plate. Medium weight, excellent channels for mana.",
+	"traders_ledger": {
+		"name": "Trader's Ledger", "slot": "misc", "equip": "", "weapon_class": "",
+		"damage": 0, "defense": 0, "weight": "light", "price": 25, "icon": "glow_backpack",
+		"desc": "Columns of debts, favors, and bazaar prices.",
 	},
 	"siegebreaker_axe": {
-		"name": "Siegebreaker Arc-Axe", "slot": "weapon", "weapon_class": "blade",
-		"damage": 40, "defense": 0, "weight": "heavy", "price": 2200, "tier": 5,
-		"set": "Siegebreaker", "art": "grelok_boss",
-		"desc": "Citadel axe crackling with stolen arc-fire.",
+		"name": "Siegebreaker Cleaver", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"damage": 28, "defense": 0, "weight": "heavy", "price": 2200, "range": 1, "icon": "steam_cleaver",
+		"desc": "Citadel cleaver recovered from Grelok's vault.",
 	},
-	"siegebreaker_mail": {
-		"name": "Siegebreaker Mail", "slot": "armor", "weapon_class": "",
-		"damage": 0, "defense": 24, "weight": "heavy", "price": 2400, "tier": 5,
-		"set": "Siegebreaker", "art": "grelok_boss",
-		"desc": "Gothic citadel mail. Maximum protection, brutal mana penalty.",
+	"cobalt_staff": {
+		"name": "Cobalt Arc-Staff", "slot": "weapon", "equip": "main_hand", "weapon_class": "wand",
+		"damage": 24, "defense": 0, "weight": "light", "price": 1760, "range": 3, "icon": "arc_staff",
+		"desc": "Command-issue staff tuned to cobalt arc harmonics.",
+	},
+}
+
+const ABILITIES := {
+	"melee": {
+		"name": "Strike", "icon": "serrated_blade", "cost": 0, "cooldown": 0, "range": 1,
+		"skill": "Arc-Blades", "needs_wand": false, "desc": "Melee strike on an adjacent tile.",
+	},
+	"knockback": {
+		"name": "Knockback", "icon": "shockwave_ring", "cost": 6, "cooldown": 3, "range": 1,
+		"skill": "Tactics & Defense", "needs_wand": false,
+		"desc": "Slam a foe one tile back. Wall or prop impact dazes and deals bonus damage.",
+	},
+	"cleave": {
+		"name": "Cleave", "icon": "steam_cleaver", "cost": 8, "cooldown": 3, "range": 1,
+		"skill": "Arc-Blades", "needs_wand": false, "desc": "Sweep adjacent tiles in a frontal arc.",
+	},
+	"chain_lightning": {
+		"name": "Chain Lightning", "icon": "chain_lightning", "cost": 14, "cooldown": 4, "range": 5,
+		"skill": "Electromancy", "needs_wand": true, "desc": "Arc leaps between nearby hostiles.",
+	},
+	"arc_beam": {
+		"name": "Arc Beam", "icon": "arc_beam", "cost": 12, "cooldown": 3, "range": 6,
+		"skill": "Electromancy", "needs_wand": true, "desc": "A focused cobalt beam along line of sight.",
+	},
+	"energy_shield": {
+		"name": "Energy Shield", "icon": "energy_shield", "cost": 10, "cooldown": 6, "range": 0,
+		"skill": "Electromancy", "needs_wand": true, "desc": "Hexagonal dome that soaks incoming hits.",
+	},
+	"flame_jet": {
+		"name": "Flame Jet", "icon": "flame_jet", "cost": 11, "cooldown": 4, "range": 3,
+		"skill": "Cyber-Engineering", "needs_wand": false, "desc": "Cone of fire that can ignite pain.",
+	},
+	"acid_cloud": {
+		"name": "Acid Cloud", "icon": "acid_cloud", "cost": 12, "cooldown": 5, "range": 4,
+		"skill": "Cyber-Engineering", "needs_wand": false, "desc": "Lingering corrosive mist on a tile.",
+	},
+	"void_vortex": {
+		"name": "Void Vortex", "icon": "void_vortex", "cost": 16, "cooldown": 6, "range": 4,
+		"skill": "Electromancy", "needs_wand": true, "desc": "Pulls nearby foes toward a collapsing well.",
+	},
+	"frost_spikes": {
+		"name": "Frost Spikes", "icon": "frost_spikes", "cost": 11, "cooldown": 4, "range": 4,
+		"skill": "Electromancy", "needs_wand": true, "desc": "Crystalline burst that slows and injures legs.",
+	},
+	"shadow_cloak": {
+		"name": "Shadow Cloak", "icon": "shadow_cloak", "cost": 9, "cooldown": 7, "range": 0,
+		"skill": "Stealth & Recon", "needs_wand": false, "desc": "Drop awareness. Next strike is an ambush.",
+	},
+	"solar_burst": {
+		"name": "Solar Burst", "icon": "solar_burst", "cost": 13, "cooldown": 5, "range": 3,
+		"skill": "Electromancy", "needs_wand": true, "desc": "Radiant blast around the caster.",
+	},
+	"auto_turret": {
+		"name": "Auto-Turret", "icon": "auto_turret", "cost": 15, "cooldown": 8, "range": 3,
+		"skill": "Cyber-Engineering", "needs_wand": false, "desc": "Deploy a turret that fires each world turn.",
+	},
+	"shockwave_ring": {
+		"name": "Shockwave Ring", "icon": "shockwave_ring", "cost": 12, "cooldown": 5, "range": 2,
+		"skill": "Tactics & Defense", "needs_wand": false, "desc": "Expanding ring that knocks adjacent foes back.",
+	},
+	"medkit_heal": {
+		"name": "Medkit Heal", "icon": "medkit_heal", "cost": 8, "cooldown": 4, "range": 0,
+		"skill": "Med-Tech", "needs_wand": false, "desc": "Field triage. Restores HP and eases pain.",
 	},
 }
 
 const STARTER_BY_SKILL := {
-	"Electromancy": ["cracked_arc_wand"],
-	"Arc-Blades": ["scrap_blade"],
-	"Marksmanship": ["rusty_blaster"],
-	"Tactics & Defense": ["scrap_buckler"],
-	"Med-Tech": ["med_stim", "med_stim"],
-	"Cyber-Engineering": ["field_repair_kit"],
-	"Salvage & Mining": ["salvage_cutter"],
-	"Stealth & Recon": ["patch_cloak"],
+	"Electromancy": ["arc_wand"],
+	"Arc-Blades": ["serrated_blade"],
+	"Marksmanship": ["revolver_pistol"],
+	"Tactics & Defense": ["riveted_buckler"],
+	"Med-Tech": ["med_stim", "bandage", "splint"],
+	"Cyber-Engineering": ["field_repair_kit", "wrench_hammer"],
+	"Salvage & Mining": ["molten_pickaxe"],
+	"Stealth & Recon": ["curved_dagger"],
 	"Astrogation": ["nav_slate"],
 	"Mercantile": ["traders_ledger"],
-	"Resilience": ["fortitude_tonic"],
+	"Resilience": ["painkillers"],
+}
+
+const STARTER_ABILITIES := {
+	"Electromancy": ["chain_lightning", "arc_beam", "energy_shield"],
+	"Arc-Blades": ["cleave", "knockback"],
+	"Marksmanship": ["auto_turret"],
+	"Tactics & Defense": ["knockback", "shockwave_ring"],
+	"Med-Tech": ["medkit_heal"],
+	"Cyber-Engineering": ["flame_jet", "acid_cloud", "auto_turret"],
+	"Salvage & Mining": ["knockback"],
+	"Stealth & Recon": ["shadow_cloak"],
+	"Astrogation": ["solar_burst"],
+	"Mercantile": ["medkit_heal"],
+	"Resilience": ["energy_shield"],
 }
 
 const VENDORS := {
 	"weapons": {
 		"name": "Weapon Vendor",
 		"stock": [
-			"scrap_blade", "rusty_blaster", "voltaic_saber", "frontier_carbine",
-			"arc_glaive", "heavy_repeater", "frontier_bastion_rifle", "nightport_saber",
-			"sallet_glaive", "siegebreaker_axe",
+			"serrated_blade", "arc_baton", "wrench_hammer", "steam_cleaver", "curved_dagger",
+			"revolver_pistol", "sawed_off_shotgun", "crossbow", "scoped_rifle", "molten_pickaxe",
 		],
 	},
 	"armor": {
 		"name": "Armor Vendor",
 		"stock": [
-			"worn_spacer_tunic", "scrap_buckler", "plated_spacer_vest", "warden_mail",
-			"frontier_bastion_plate", "nightport_coat", "sallet_plate", "cobalt_plate",
-			"siegebreaker_mail",
+			"tattered_tunic", "quilted_vest", "scrap_plate", "scale_mail", "gasmask_hood",
+			"slatted_helmet", "goggled_hat", "armored_gorget", "arc_gloves", "combat_boots",
+			"riveted_buckler", "glow_backpack",
 		],
 	},
 	"electromancy": {
 		"name": "Electromancy Vendor",
-		"stock": [
-			"cracked_arc_wand", "charged_arc_wand", "coil_staff", "cobalt_staff", "mana_cell",
-		],
+		"stock": ["arc_wand", "arc_staff", "arc_baton", "mana_cell", "cobalt_staff"],
 	},
 	"medtech": {
 		"name": "Med-Tech & Supplies",
-		"stock": ["med_stim", "trauma_kit", "fortitude_tonic", "mana_cell", "field_repair_kit"],
+		"stock": ["med_stim", "trauma_kit", "bandage", "splint", "painkillers", "mana_cell", "field_repair_kit"],
 	},
 }
 
 const SHIPS := {
 	"dust_courier": {
-		"name": "Dust Courier",
-		"price": 280,
+		"name": "Dust Courier", "price": 280, "sprite": "salvage_tug",
 		"desc": "Light courier. Free frontier travel and +8% salvage credits.",
-		"damage_bonus": 0.0,
-		"credit_bonus": 0.08,
-		"mana_bonus": 0,
+		"damage_bonus": 0.0, "credit_bonus": 0.08, "mana_bonus": 0,
 	},
 	"frontier_cutter": {
-		"name": "Frontier Cutter",
-		"price": 720,
+		"name": "Frontier Cutter", "price": 720, "sprite": "frontier_gunship",
 		"desc": "Armed cutter. Free travel, +8% combat damage, +5% salvage credits.",
-		"damage_bonus": 0.08,
-		"credit_bonus": 0.05,
-		"mana_bonus": 5,
+		"damage_bonus": 0.08, "credit_bonus": 0.05, "mana_bonus": 5,
 	},
 	"imperium_corvette": {
-		"name": "Imperium Corvette",
-		"price": 1680,
-		"desc": "Personal corvette. Free travel, +12% damage, +10% credits, +12 max mana.",
-		"damage_bonus": 0.12,
-		"credit_bonus": 0.10,
-		"mana_bonus": 12,
+		"name": "Imperium Corvette", "price": 1680, "sprite": "starfighter_interceptor",
+		"desc": "Personal corvette. Free travel, +12% damage, +10% credits, +12 max energy.",
+		"damage_bonus": 0.12, "credit_bonus": 0.10, "mana_bonus": 12,
 	},
 }
 
@@ -310,88 +586,76 @@ const BANK_UPGRADES := [
 ]
 
 const QUEST_STEPS := [
-	{
-		"id": 0,
-		"title": "Report to Command",
-		"detail": "Walk Center Plaza and speak with the Imperial Faction Quest Commander. Rival houses have united against Grelok's brute horde.",
-	},
-	{
-		"id": 1,
-		"title": "Break the Frontier Raiders",
-		"detail": "Take the Hangar shuttle to the Arid Frontier and defeat two brute raider packs raiding the settlement for supplies.",
-	},
-	{
-		"id": 2,
-		"title": "Salvage Relay Cores",
-		"detail": "Work the Scrap Canyon salvage and mining nodes until you recover 3 Energy Cores.",
-	},
-	{
-		"id": 3,
-		"title": "Silence the Relay",
-		"detail": "Engage the brute-held relay crew on the Arid Frontier and restore Imperial control.",
-	},
-	{
-		"id": 4,
-		"title": "Storm Zuno Approach",
-		"detail": "Shuttle to volcanic Zuno, Grelok's outer-rim forward stronghold, and defeat Warlord Grelok in his dark-magic citadel.",
-	},
-	{
-		"id": 5,
-		"title": "Return to Command",
-		"detail": "Walk back to Center Plaza and report victory to the Quest Commander.",
-	},
-	{
-		"id": 6,
-		"title": "Rise of Grelok — Complete",
-		"detail": "Zuno's citadel is broken. The united Imperium remembers your name.",
-	},
+	{"id": 0, "title": "Report to Command", "detail": "Walk Center Plaza and speak with Quest Commander Hale. Rival houses have united against Grelok's brute horde."},
+	{"id": 1, "title": "Break the Frontier Raiders", "detail": "Take the Hangar shuttle to the Arid Frontier and defeat two brute raider packs raiding the settlement for supplies."},
+	{"id": 2, "title": "Salvage Relay Cores", "detail": "Work the canyon salvage nodes until you recover 3 Energy Cores."},
+	{"id": 3, "title": "Silence the Relay", "detail": "Engage the brute-held relay crew on the Arid Frontier and restore Imperial control."},
+	{"id": 4, "title": "Storm Zuno Approach", "detail": "Shuttle to volcanic Zuno and defeat Warlord Grelok in his dark-magic citadel."},
+	{"id": 5, "title": "Return to Command", "detail": "Walk back to Center Plaza and report victory to the Quest Commander."},
+	{"id": 6, "title": "Rise of Grelok — Complete", "detail": "Zuno's citadel is broken. The united Imperium remembers your name."},
 ]
 
 const ENEMIES := {
-	"frontier_raider": {
-		"name": "Brute Raider",
-		"hp": 42, "damage": 9, "speed": 10, "credits": 18, "xp_skill": "Marksmanship",
-		"art": "arid_frontier", "rig": "brute", "move": 3, "attack_range": 1,
+	"brute_raider": {
+		"name": "Brute Raider", "hp": 38, "damage": 9, "speed": 10, "credits": 18,
+		"xp_skill": "Marksmanship", "sprite": "brute_raider", "move": 3, "attack_range": 1, "vision": 7,
 	},
-	"dune_stalker": {
-		"name": "Brute Stalker",
-		"hp": 36, "damage": 11, "speed": 14, "credits": 16, "xp_skill": "Stealth & Recon",
-		"art": "arid_frontier", "rig": "brute", "move": 4, "attack_range": 1,
+	"brute_hexer": {
+		"name": "Brute Hexer", "hp": 32, "damage": 12, "speed": 11, "credits": 22,
+		"xp_skill": "Electromancy", "sprite": "brute_hexer", "move": 3, "attack_range": 4, "vision": 8, "caster": true,
 	},
-	"rogue_sentinel": {
-		"name": "Brute Relay Guard",
-		"hp": 58, "damage": 12, "speed": 8, "credits": 28, "xp_skill": "Cyber-Engineering",
-		"art": "sallet_skirmish", "rig": "brute", "move": 3, "attack_range": 1,
+	"mutant_brute": {
+		"name": "Mutant Brute", "hp": 62, "damage": 13, "speed": 8, "credits": 26,
+		"xp_skill": "Tactics & Defense", "sprite": "mutant_brute", "move": 2, "attack_range": 1, "vision": 6,
 	},
-	"zuno_brute": {
-		"name": "Zuno Brute",
-		"hp": 64, "damage": 13, "speed": 9, "credits": 26, "xp_skill": "Tactics & Defense",
-		"art": "grelok_boss", "rig": "brute", "move": 3, "attack_range": 1,
+	"armored_beetle": {
+		"name": "Armored Beetle", "hp": 28, "damage": 7, "speed": 8, "credits": 10,
+		"xp_skill": "Resilience", "sprite": "armored_beetle", "move": 2, "attack_range": 1, "vision": 5, "fauna": true,
 	},
-	"zuno_caster": {
-		"name": "Grelok Hexer",
-		"hp": 48, "damage": 15, "speed": 12, "credits": 30, "xp_skill": "Electromancy",
-		"art": "grelok_boss", "rig": "caster", "move": 3, "attack_range": 3, "caster": true,
+	"spiked_reptile": {
+		"name": "Spiked Reptile", "hp": 30, "damage": 8, "speed": 11, "credits": 12,
+		"xp_skill": "Stealth & Recon", "sprite": "spiked_reptile", "move": 3, "attack_range": 1, "vision": 6, "fauna": true,
+	},
+	"spore_beast": {
+		"name": "Spore Beast", "hp": 34, "damage": 9, "speed": 9, "credits": 14,
+		"xp_skill": "Med-Tech", "sprite": "spore_beast", "move": 2, "attack_range": 2, "vision": 6, "fauna": true, "caster": true,
+	},
+	"feral_hound": {
+		"name": "Feral Hound", "hp": 24, "damage": 8, "speed": 14, "credits": 11,
+		"xp_skill": "Stealth & Recon", "sprite": "feral_hound", "move": 4, "attack_range": 1, "vision": 8, "fauna": true,
+	},
+	"arc_jellyfish": {
+		"name": "Arc Jellyfish", "hp": 26, "damage": 11, "speed": 10, "credits": 16,
+		"xp_skill": "Electromancy", "sprite": "arc_jellyfish", "move": 3, "attack_range": 3, "vision": 7, "caster": true,
+	},
+	"rock_crab": {
+		"name": "Rock Crab", "hp": 36, "damage": 8, "speed": 7, "credits": 12,
+		"xp_skill": "Tactics & Defense", "sprite": "rock_crab", "move": 2, "attack_range": 1, "vision": 5, "fauna": true,
+	},
+	"welding_drone": {
+		"name": "Welding Drone", "hp": 22, "damage": 10, "speed": 12, "credits": 15,
+		"xp_skill": "Cyber-Engineering", "sprite": "welding_drone", "move": 3, "attack_range": 3, "vision": 7, "caster": true,
+	},
+	"chitin_arachnid": {
+		"name": "Chitin Arachnid", "hp": 40, "damage": 11, "speed": 12, "credits": 18,
+		"xp_skill": "Stealth & Recon", "sprite": "chitin_arachnid", "move": 3, "attack_range": 1, "vision": 7,
 	},
 	"arena_rookie": {
-		"name": "Arena Rookie",
-		"hp": 48, "damage": 10, "speed": 11, "credits": 0, "xp_skill": "Tactics & Defense",
-		"art": "sallet_skirmish", "rig": "npc", "move": 3, "attack_range": 1,
+		"name": "Arena Rookie", "hp": 42, "damage": 9, "speed": 11, "credits": 0,
+		"xp_skill": "Tactics & Defense", "sprite": "brute_raider", "move": 3, "attack_range": 1, "vision": 8,
 	},
 	"arena_duelist": {
-		"name": "Sallet Duelist",
-		"hp": 72, "damage": 14, "speed": 12, "credits": 0, "xp_skill": "Arc-Blades",
-		"art": "sallet_skirmish", "rig": "npc", "move": 3, "attack_range": 1,
+		"name": "Sallet Duelist", "hp": 64, "damage": 13, "speed": 12, "credits": 0,
+		"xp_skill": "Arc-Blades", "sprite": "mutant_brute", "move": 3, "attack_range": 1, "vision": 8,
 	},
 	"arena_ace": {
-		"name": "Nightport Ace",
-		"hp": 96, "damage": 17, "speed": 13, "credits": 0, "xp_skill": "Electromancy",
-		"art": "night_spaceport", "rig": "npc", "move": 3, "attack_range": 3, "caster": true,
+		"name": "Nightport Ace", "hp": 78, "damage": 15, "speed": 13, "credits": 0,
+		"xp_skill": "Electromancy", "sprite": "brute_hexer", "move": 3, "attack_range": 4, "vision": 8, "caster": true,
 	},
 	"grelok": {
-		"name": "Warlord Grelok",
-		"hp": 240, "damage": 18, "speed": 11, "credits": 400, "xp_skill": "Tactics & Defense",
-		"art": "grelok_boss", "boss": true, "rig": "grelok", "move": 3, "attack_range": 3, "caster": true,
+		"name": "Warlord Grelok", "hp": 220, "damage": 17, "speed": 11, "credits": 400,
+		"xp_skill": "Tactics & Defense", "sprite": "warlord_grelok", "move": 3, "attack_range": 4, "vision": 9,
+		"boss": true, "caster": true,
 	},
 }
 
@@ -402,32 +666,32 @@ const ARENA_BOUTS := [
 ]
 
 const ZONE_TITLES := {
-	"station": "Imperial Space Station — Center Plaza",
+	"station": "Imperial Space Station",
 	"apartment": "Personal Apartment",
-	"frontier": "Arid Frontier — Outer-Rim Settlement",
-	"zuno": "Zuno Approach — Volcanic Stronghold",
+	"frontier": "Arid Frontier",
+	"zuno": "Zuno Stronghold",
 }
 
 const CANON_INTRO := "Rival Imperial factions have been forced to unite. A brute humanoid species from deep space beyond Imperium jurisdiction now raids helpless outer-rim worlds for supplies. Their warlord, Grelok, wields dark magic from a volcanic forward stronghold on Zuno."
 
 const NPCS := {
-	"trainer": {"name": "Skill Trainer Venn", "rig": "imperial", "zone": "station"},
-	"bank": {"name": "Bank Teller Sera", "rig": "imperial", "zone": "station"},
-	"commander": {"name": "Quest Commander Hale", "rig": "imperial", "zone": "station"},
-	"weapons": {"name": "Weapon Vendor", "rig": "vendor", "zone": "station"},
-	"armor": {"name": "Armor Vendor", "rig": "vendor", "zone": "station"},
-	"electromancy": {"name": "Electromancy Vendor", "rig": "vendor", "zone": "station"},
-	"supplies": {"name": "Supplies Vendor", "rig": "vendor", "zone": "station"},
-	"shuttle": {"name": "Shuttle Officer", "rig": "imperial", "zone": "station"},
-	"shipwright": {"name": "Shipwright", "rig": "vendor", "zone": "station"},
-	"hangar_clerk": {"name": "Hangar Clerk", "rig": "imperial", "zone": "station"},
-	"housing": {"name": "Housing Vendor", "rig": "vendor", "zone": "station"},
-	"apartment_door": {"name": "Apartment Door", "rig": "prop", "zone": "station"},
-	"arena": {"name": "Arena Master", "rig": "imperial", "zone": "station"},
-	"lounge": {"name": "Lounge Host", "rig": "vendor", "zone": "station"},
-	"buyer": {"name": "Bazaar Buyer", "rig": "vendor", "zone": "frontier"},
-	"settler": {"name": "Frontier Settler", "rig": "vendor", "zone": "frontier"},
-	"zuno_scout": {"name": "Imperial Scout", "rig": "imperial", "zone": "zuno"},
+	"trainer": {"name": "Skill Trainer Venn", "sprite": "engineer_datapad", "zone": "station"},
+	"bank": {"name": "Bank Teller Sera", "sprite": "blind_scribe", "zone": "station"},
+	"commander": {"name": "Quest Commander Hale", "sprite": "imperial_knight", "zone": "station"},
+	"weapons": {"name": "Weapon Vendor", "sprite": "scrap_tinkerer", "zone": "station"},
+	"armor": {"name": "Armor Vendor", "sprite": "spacer_explorer", "zone": "station"},
+	"electromancy": {"name": "Electromancy Vendor", "sprite": "alien_mystic", "zone": "station"},
+	"supplies": {"name": "Supplies Vendor", "sprite": "field_medic", "zone": "station"},
+	"shuttle": {"name": "Shuttle Officer", "sprite": "spacer_explorer", "zone": "station"},
+	"shipwright": {"name": "Shipwright", "sprite": "shipwright_wrench", "zone": "station"},
+	"hangar_clerk": {"name": "Hangar Clerk", "sprite": "engineer_datapad", "zone": "station"},
+	"housing": {"name": "Housing Vendor", "sprite": "tavern_keeper", "zone": "station"},
+	"apartment_door": {"name": "Apartment Door", "sprite": "", "zone": "station"},
+	"arena": {"name": "Arena Master", "sprite": "imperial_knight", "zone": "station"},
+	"lounge": {"name": "Lounge Host", "sprite": "tavern_keeper", "zone": "station"},
+	"buyer": {"name": "Bazaar Buyer", "sprite": "scrap_tinkerer", "zone": "frontier"},
+	"settler": {"name": "Frontier Settler", "sprite": "spacer_explorer", "zone": "frontier"},
+	"zuno_scout": {"name": "Imperial Scout", "sprite": "spacer_explorer", "zone": "zuno"},
 }
 
 
@@ -436,23 +700,73 @@ func item(id: String) -> Dictionary:
 
 
 func item_name(id: String) -> String:
+	return str(item(id).get("name", id))
+
+
+func item_icon_path(id: String) -> String:
 	var data: Dictionary = item(id)
-	return str(data.get("name", id))
+	var icon := str(data.get("icon", id))
+	if WEAPON_ICONS.has(icon):
+		return str(WEAPON_ICONS[icon])
+	if ARMOR_ICONS.has(icon):
+		return str(ARMOR_ICONS[icon])
+	if ABILITY_ICONS.has(icon):
+		return str(ABILITY_ICONS[icon])
+	return str(ABILITY_ICONS["medkit_heal"])
 
 
-func art_path(key: String) -> String:
-	return str(ART.get(key, ART["space_station_hub"]))
+func ability_icon_path(id: String) -> String:
+	var data: Dictionary = ABILITIES.get(id, {})
+	var icon := str(data.get("icon", id))
+	if ABILITY_ICONS.has(icon):
+		return str(ABILITY_ICONS[icon])
+	if WEAPON_ICONS.has(icon):
+		return str(WEAPON_ICONS[icon])
+	return str(ABILITY_ICONS["shockwave_ring"])
+
+
+func sprite_path(kind: String) -> String:
+	if CHAR_SPRITES.has(kind):
+		return str(CHAR_SPRITES[kind])
+	if CREATURE_SPRITES.has(kind):
+		return str(CREATURE_SPRITES[kind])
+	if PROP_SPRITES.has(kind):
+		return str(PROP_SPRITES[kind])
+	if SHIP_SPRITES.has(kind):
+		return str(SHIP_SPRITES[kind])
+	return str(CHAR_SPRITES["imperial_knight"])
+
+
+func tile_path(kind: String) -> String:
+	return str(TILES.get(kind, TILES["station_deck"]))
 
 
 func starter_kit_for(skills: Array) -> Array[String]:
-	var kit: Array[String] = ["worn_spacer_tunic", "med_stim", "med_stim", "med_stim"]
+	var kit: Array[String] = ["tattered_tunic", "med_stim", "med_stim", "bandage", "bandage", "splint", "painkillers"]
 	for skill in skills:
 		var extras: Array = STARTER_BY_SKILL.get(str(skill), [])
 		for item_id in extras:
 			kit.append(str(item_id))
 	if not _kit_has_weapon(kit):
-		kit.append("scrap_blade")
+		kit.append("serrated_blade")
+	kit.append("revolver_pistol")
 	return kit
+
+
+func starter_hotbar_for(skills: Array) -> Array[String]:
+	var bar: Array[String] = ["knockback", "cleave", "medkit_heal"]
+	for skill in skills:
+		for ability_id in STARTER_ABILITIES.get(str(skill), []):
+			if not bar.has(str(ability_id)):
+				bar.append(str(ability_id))
+	for fallback in ["chain_lightning", "arc_beam", "energy_shield", "flame_jet", "shadow_cloak", "shockwave_ring"]:
+		if bar.size() >= 9:
+			break
+		if not bar.has(fallback):
+			bar.append(fallback)
+	while bar.size() < 9:
+		bar.append("")
+	return bar.slice(0, 9)
 
 
 func _kit_has_weapon(kit: Array) -> bool:
@@ -468,3 +782,11 @@ func vendor_price(item_id: String, mercantile: float, buying: bool) -> int:
 	if buying:
 		return max(1, int(round(base * (1.0 - discount))))
 	return max(1, int(round(base * 0.45 * (1.0 + discount * 0.5))))
+
+
+func missing_assets() -> PackedStringArray:
+	var missing: PackedStringArray = []
+	for path in ALL_ASSET_PATHS:
+		if not ResourceLoader.exists(path) and not FileAccess.file_exists(path):
+			missing.append(path)
+	return missing

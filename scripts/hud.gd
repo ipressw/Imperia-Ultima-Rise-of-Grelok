@@ -4,18 +4,26 @@ extends Control
 signal request_save
 signal request_title
 signal status_text(text: String)
+signal request_wait
+signal request_rest
+signal request_hotbar(index: int)
+signal request_swap
 
+var world: Node
 var hp_bar: ProgressBar
 var mana_bar: ProgressBar
-var stamina_bar: ProgressBar
 var hp_label: Label
 var mana_label: Label
-var stamina_label: Label
 var credit_label: Label
 var overlay: Control
 var overlay_body: VBoxContainer
 var overlay_title: Label
 var overlay_card: PanelContainer
+var hotbar_buttons: Array = []
+var loadout_label: Label
+var body_buttons: Dictionary = {}
+var treat_row: HBoxContainer
+var tooltip: Label
 
 
 func _ready() -> void:
@@ -42,40 +50,100 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _build() -> void:
-	var pill := UIKit.panel()
-	pill.mouse_filter = Control.MOUSE_FILTER_STOP
-	pill.position = Vector2(8, 8)
-	pill.custom_minimum_size = Vector2(168, 0)
-	add_child(pill)
-	var vitals := UIKit.vbox(2)
-	vitals.custom_minimum_size = Vector2(152, 0)
-	pill.add_child(vitals)
-	credit_label = UIKit.label("Spacer  0 CR", 12, UIKit.AMBER)
-	credit_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	vitals.add_child(credit_label)
-	hp_label = UIKit.label("HP", 11, UIKit.HP)
-	mana_label = UIKit.label("MP", 11, UIKit.MANA)
-	stamina_label = UIKit.label("ST", 11, UIKit.STAMINA)
+	var vitals := UIKit.panel()
+	vitals.mouse_filter = Control.MOUSE_FILTER_STOP
+	vitals.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	vitals.offset_left = 6
+	vitals.offset_top = -128
+	vitals.offset_right = 214
+	vitals.offset_bottom = -6
+	add_child(vitals)
+	var vitals_h := UIKit.hbox(6)
+	vitals.add_child(vitals_h)
+	var body_col := UIKit.vbox(2)
+	vitals_h.add_child(body_col)
+	var row_a := UIKit.hbox(2)
+	var row_b := UIKit.hbox(2)
+	var row_c := UIKit.hbox(2)
+	body_col.add_child(row_a)
+	body_col.add_child(row_b)
+	body_col.add_child(row_c)
+	_body_btn(row_a, "head", "Hd")
+	_body_btn(row_a, "torso", "To")
+	_body_btn(row_b, "left_arm", "LA")
+	_body_btn(row_b, "right_arm", "RA")
+	_body_btn(row_c, "left_leg", "LL")
+	_body_btn(row_c, "right_leg", "RL")
+	var vitals_v := UIKit.vbox(2)
+	vitals_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vitals_h.add_child(vitals_v)
+	credit_label = UIKit.label("Spacer", 11, UIKit.AMBER, HORIZONTAL_ALIGNMENT_LEFT, false)
+	vitals_v.add_child(credit_label)
+	hp_label = UIKit.label("HP", 11, UIKit.HP, HORIZONTAL_ALIGNMENT_LEFT, false)
+	mana_label = UIKit.label("EN", 11, UIKit.MANA, HORIZONTAL_ALIGNMENT_LEFT, false)
 	hp_bar = UIKit.bar(UIKit.HP, 8)
 	mana_bar = UIKit.bar(UIKit.MANA, 8)
-	stamina_bar = UIKit.bar(UIKit.STAMINA, 8)
-	vitals.add_child(_vital_row(hp_label, hp_bar))
-	vitals.add_child(_vital_row(mana_label, mana_bar))
-	vitals.add_child(_vital_row(stamina_label, stamina_bar))
+	vitals_v.add_child(hp_label)
+	vitals_v.add_child(hp_bar)
+	vitals_v.add_child(mana_label)
+	vitals_v.add_child(mana_bar)
+	treat_row = UIKit.hbox(2)
+	vitals_v.add_child(treat_row)
+	_treat_btn("Bandage", "bandage")
+	_treat_btn("Splint", "splint")
+	_treat_btn("Stim", "med_stim")
+	_treat_btn("Pain", "painkillers")
 
-	var dock := UIKit.hbox(4)
+	var hot := UIKit.panel()
+	hot.mouse_filter = Control.MOUSE_FILTER_STOP
+	hot.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hot.offset_left = -228
+	hot.offset_right = 228
+	hot.offset_top = -58
+	hot.offset_bottom = -6
+	add_child(hot)
+	var hot_h := UIKit.hbox(3)
+	hot.add_child(hot_h)
+	var swap := UIKit.button("I/II", 44)
+	swap.custom_minimum_size = Vector2(40, 44)
+	swap.pressed.connect(func() -> void: request_swap.emit())
+	hot_h.add_child(swap)
+	loadout_label = UIKit.label("I", 12, UIKit.AMBER, HORIZONTAL_ALIGNMENT_CENTER, false)
+	loadout_label.custom_minimum_size = Vector2(16, 0)
+	hot_h.add_child(loadout_label)
+	for i in 9:
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(40, 40)
+		btn.focus_mode = Control.FOCUS_ALL
+		btn.pressed.connect(_hotbar_pressed.bind(i))
+		btn.mouse_entered.connect(_hotbar_hover.bind(i))
+		hot_h.add_child(btn)
+		hotbar_buttons.append(btn)
+
+	var dock := UIKit.hbox(3)
 	dock.mouse_filter = Control.MOUSE_FILTER_STOP
 	dock.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	dock.offset_left = -292
-	dock.offset_top = -40
-	dock.offset_right = -8
-	dock.offset_bottom = -8
+	dock.offset_left = -392
+	dock.offset_top = -96
+	dock.offset_right = -6
+	dock.offset_bottom = -64
 	add_child(dock)
-	_dock_btn(dock, "Gear", show_inventory)
+	_dock_btn(dock, "Inv", show_inventory)
 	_dock_btn(dock, "Skills", show_skills)
 	_dock_btn(dock, "Quests", show_quests)
 	_dock_btn(dock, "Map", show_map)
+	_dock_btn(dock, "Rest", func() -> void: request_rest.emit())
+	_dock_btn(dock, "Wait", func() -> void: request_wait.emit())
 	_dock_btn(dock, "Menu", show_system_menu)
+
+	tooltip = UIKit.label("", 11, UIKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	tooltip.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	tooltip.offset_left = -220
+	tooltip.offset_right = 220
+	tooltip.offset_top = -84
+	tooltip.offset_bottom = -64
+	tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(tooltip)
 
 	overlay = Control.new()
 	UIKit.full_rect(overlay)
@@ -84,39 +152,76 @@ func _build() -> void:
 	add_child(overlay)
 	var dim := ColorRect.new()
 	UIKit.full_rect(dim)
-	dim.color = Color(0, 0, 0, 0.5)
+	dim.color = Color(0, 0, 0, 0.55)
 	overlay.add_child(dim)
 	var center := CenterContainer.new()
 	UIKit.full_rect(center)
 	overlay.add_child(center)
 	overlay_card = UIKit.panel()
-	overlay_card.custom_minimum_size = Vector2(440, 0)
+	overlay_card.custom_minimum_size = Vector2(620, 0)
 	center.add_child(overlay_card)
-	var card_v := UIKit.vbox(6)
-	card_v.custom_minimum_size = Vector2(420, 0)
+	var card_v := UIKit.vbox(4)
+	card_v.custom_minimum_size = Vector2(600, 0)
 	overlay_card.add_child(card_v)
 	overlay_title = UIKit.label("Panel", 16, UIKit.AMBER)
 	card_v.add_child(overlay_title)
-	overlay_body = UIKit.vbox(5)
+	overlay_body = UIKit.vbox(4)
 	card_v.add_child(overlay_body)
-	var close_btn := UIKit.wide_button("Close", 32)
+	var close_btn := UIKit.wide_button("Close", 28)
 	close_btn.pressed.connect(hide_overlay)
 	card_v.add_child(close_btn)
 
 
-func _vital_row(lab: Label, bar: ProgressBar) -> HBoxContainer:
-	var row := UIKit.hbox(4)
-	lab.custom_minimum_size = Vector2(52, 0)
-	lab.autowrap_mode = TextServer.AUTOWRAP_OFF
-	row.add_child(lab)
-	bar.custom_minimum_size = Vector2(88, 8)
-	row.add_child(bar)
-	return row
+func _body_btn(row: HBoxContainer, part: String, label: String) -> void:
+	var btn := Button.new()
+	btn.text = label
+	btn.custom_minimum_size = Vector2(28, 20)
+	btn.pressed.connect(_select_part.bind(part))
+	row.add_child(btn)
+	body_buttons[part] = btn
+
+
+func _treat_btn(label: String, item_id: String) -> void:
+	var btn := UIKit.button(label, 20)
+	btn.custom_minimum_size = Vector2(40, 20)
+	btn.pressed.connect(_treat.bind(item_id))
+	treat_row.add_child(btn)
+
+
+func _select_part(part: String) -> void:
+	GameState.selected_part = part
+	refresh()
+	status_text.emit("Selected %s  %.0f%%" % [part.replace("_", " "), GameState.part_integrity(part)])
+
+
+func _treat(item_id: String) -> void:
+	status_text.emit(GameState.treat_part(item_id, GameState.selected_part))
+	refresh()
+
+
+func _hotbar_pressed(index: int) -> void:
+	request_hotbar.emit(index)
+
+
+func _hotbar_hover(index: int) -> void:
+	if index >= GameState.hotbar.size():
+		return
+	var ability_id := str(GameState.hotbar[index])
+	if ability_id.is_empty():
+		tooltip.text = ""
+		return
+	var data: Dictionary = GameData.ABILITIES.get(ability_id, {})
+	tooltip.text = "%s  ·  %d EN  ·  CD %d  ·  %s" % [
+		str(data.get("name", ability_id)),
+		GameState.energy_cost(int(data.get("cost", 0))),
+		GameState.cooldown_of(ability_id),
+		str(data.get("desc", "")),
+	]
 
 
 func _dock_btn(dock: HBoxContainer, text: String, cb: Callable) -> void:
-	var btn := UIKit.button(text, 30)
-	btn.custom_minimum_size = Vector2(54, 30)
+	var btn := UIKit.button(text, 28)
+	btn.custom_minimum_size = Vector2(56, 28)
 	btn.pressed.connect(cb)
 	dock.add_child(btn)
 
@@ -125,14 +230,39 @@ func refresh() -> void:
 	GameState.recalc_vitals(false)
 	hp_bar.max_value = GameState.max_hp()
 	mana_bar.max_value = GameState.max_mana()
-	stamina_bar.max_value = GameState.max_stamina()
 	hp_bar.value = GameState.hp
 	mana_bar.value = GameState.mana
-	stamina_bar.value = GameState.stamina
-	hp_label.text = "HP %.0f" % GameState.hp
-	mana_label.text = "MP %.0f" % GameState.mana
-	stamina_label.text = "ST %.0f" % GameState.stamina
-	credit_label.text = "%s   %d CR" % [GameState.spacer_name, GameState.credits]
+	hp_label.text = "HP %.0f/%.0f" % [GameState.hp, GameState.max_hp()]
+	mana_label.text = "EN %.0f/%.0f" % [GameState.mana, GameState.max_mana()]
+	credit_label.text = "%s  %d CR" % [GameState.spacer_name, GameState.credits]
+	loadout_label.text = "II" if GameState.active_loadout == 1 else "I"
+	for part in body_buttons.keys():
+		var btn: Button = body_buttons[part]
+		var integ := GameState.part_integrity(part)
+		var col := UIKit.OK if integ > 70.0 else (UIKit.AMBER if integ > 40.0 else UIKit.DANGER)
+		if int(GameState.bleeding.get(part, 0)) > 0:
+			col = UIKit.HP
+		btn.modulate = col
+		if GameState.selected_part == part:
+			btn.modulate = col.lightened(0.25)
+	for i in hotbar_buttons.size():
+		var btn: Button = hotbar_buttons[i]
+		var ability_id := ""
+		if i < GameState.hotbar.size():
+			ability_id = str(GameState.hotbar[i])
+		btn.icon = null
+		btn.text = str(i + 1)
+		if ability_id.is_empty():
+			continue
+		var tex: Texture2D = load(GameData.ability_icon_path(ability_id))
+		if tex:
+			btn.icon = tex
+			btn.expand_icon = true
+			btn.text = str(i + 1)
+		var cd := GameState.cooldown_of(ability_id)
+		btn.modulate = Color(0.55, 0.55, 0.55) if cd > 0 else Color.WHITE
+		if cd > 0:
+			btn.text = str(cd)
 
 
 func hide_overlay() -> void:
@@ -146,32 +276,58 @@ func _clear_body() -> void:
 
 func show_inventory() -> void:
 	overlay.visible = true
-	overlay_title.text = "Gear"
+	overlay_title.text = "Character  ·  Loadout %s" % ("II" if GameState.active_loadout == 1 else "I")
 	_clear_body()
-	overlay_body.add_child(UIKit.label("Weapon: %s" % (GameData.item_name(GameState.equipped_weapon) if GameState.equipped_weapon else "None"), 13, UIKit.COBALT))
-	overlay_body.add_child(UIKit.label("Armor: %s  (%s)" % [(GameData.item_name(GameState.equipped_armor) if GameState.equipped_armor else "None"), GameState.armor_weight()], 13, UIKit.COBALT))
+	overlay_body.add_child(UIKit.label("Paperdoll  ·  click a slot to unequip. Pack icons equip, use, or sell.", 12, UIKit.MUTED))
+	var doll := GridContainer.new()
+	doll.columns = 7
+	doll.add_theme_constant_override("h_separation", 4)
+	doll.add_theme_constant_override("v_separation", 4)
+	overlay_body.add_child(doll)
+	for slot in ["head", "chest", "hands", "boots", "main_hand", "off_hand", "backpack"]:
+		doll.add_child(_slot_card(slot))
 	overlay_body.add_child(UIKit.label("Mana regen / turn: %.1f%s" % [GameState.mana_regen(), "  ·  heavy armor penalty" if GameState.armor_weight() == "heavy" else ""], 12, UIKit.MUTED))
-	if GameState.inventory.is_empty():
-		overlay_body.add_child(UIKit.label("Pack is empty.", 13, UIKit.MUTED))
+	overlay_body.add_child(UIKit.label("Pack", 13, UIKit.COBALT))
+	var grid := GridContainer.new()
+	grid.columns = 8
+	grid.add_theme_constant_override("h_separation", 3)
+	grid.add_theme_constant_override("v_separation", 3)
+	overlay_body.add_child(grid)
 	for entry in GameState.inventory:
-		var item_id := str(entry.get("id", ""))
-		var qty := int(entry.get("qty", 1))
-		var data: Dictionary = GameData.item(item_id)
-		var row := UIKit.hbox(6)
-		var info := UIKit.label("%s  x%d" % [GameData.item_name(item_id), qty], 13)
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(info)
-		var slot := str(data.get("slot", ""))
-		if slot == "weapon" or slot == "armor":
-			var eq := UIKit.button("Equip", 28)
-			eq.pressed.connect(_equip.bind(item_id))
-			row.add_child(eq)
-		elif slot == "consumable":
-			var use := UIKit.button("Use", 28)
-			use.pressed.connect(_use.bind(item_id))
-			row.add_child(use)
-		overlay_body.add_child(row)
+		grid.add_child(_item_card(str(entry.get("id", "")), int(entry.get("qty", 1))))
 	UIKit.focus_first(overlay)
+
+
+func _slot_card(slot: String) -> Control:
+	var item_id := str(GameState.equipment.get(slot, ""))
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(80, 56)
+	btn.text = slot.replace("_", " ").capitalize()
+	if not item_id.is_empty():
+		btn.text = "%s\n%s" % [slot.replace("_", " "), GameData.item_name(item_id)]
+		var tex: Texture2D = load(GameData.item_icon_path(item_id))
+		if tex:
+			btn.icon = tex
+			btn.expand_icon = true
+		btn.pressed.connect(_unequip.bind(slot))
+	return btn
+
+
+func _item_card(item_id: String, qty: int) -> Control:
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(68, 68)
+	btn.tooltip_text = "%s x%d\n%s" % [GameData.item_name(item_id), qty, str(GameData.item(item_id).get("desc", ""))]
+	var tex: Texture2D = load(GameData.item_icon_path(item_id))
+	if tex:
+		btn.icon = tex
+		btn.expand_icon = true
+	btn.text = "x%d" % qty
+	var slot := str(GameData.item(item_id).get("slot", ""))
+	if slot == "weapon" or slot == "armor":
+		btn.pressed.connect(_equip.bind(item_id))
+	elif slot == "consumable":
+		btn.pressed.connect(_use.bind(item_id))
+	return btn
 
 
 func show_skills() -> void:
@@ -181,9 +337,9 @@ func show_skills() -> void:
 	overlay_body.add_child(UIKit.label("Gains slow after 50.0. The last 10 points to 100.0 are a long grind.", 12, UIKit.MUTED))
 	for skill in GameData.SKILLS:
 		var value := GameState.skill_value(skill)
-		var row := UIKit.vbox(2)
+		var row := UIKit.vbox(1)
 		row.add_child(UIKit.label("%s   %.1f / 100.0" % [skill, value], 13, UIKit.TEXT))
-		var bar := UIKit.bar(UIKit.COBALT, 8)
+		var bar := UIKit.bar(UIKit.COBALT, 7)
 		bar.max_value = 100
 		bar.value = value
 		row.add_child(bar)
@@ -211,7 +367,7 @@ func show_map() -> void:
 	overlay_title.text = "Zone Map"
 	_clear_body()
 	overlay_body.add_child(UIKit.label(str(GameData.ZONE_TITLES.get(GameState.world_zone, GameState.world_zone)), 14, UIKit.COBALT))
-	overlay_body.add_child(UIKit.label("Station wings: Plaza, Trade, Hangar, Housing, Entertainment. Shuttle ramps reach the Arid Frontier and, once unlocked, Zuno.", 12, UIKit.MUTED))
+	overlay_body.add_child(UIKit.label("Station wings: Plaza, Trade, Hangar, Housing, Medbay / Cantina / Arena. Shuttle ramps reach the Arid Frontier and, once unlocked, Zuno.", 12, UIKit.MUTED))
 	overlay_body.add_child(UIKit.label("Zuno: %s" % ("open" if GameState.zuno_unlocked() else "locked"), 13, UIKit.AMBER))
 	UIKit.focus_first(overlay)
 
@@ -221,10 +377,10 @@ func show_system_menu() -> void:
 	overlay_title.text = "Menu"
 	_clear_body()
 	overlay_body.add_child(UIKit.label(GameState.buff_summary(), 12, UIKit.MUTED))
-	var save_btn := UIKit.wide_button("Manual Save", 32)
+	var save_btn := UIKit.wide_button("Manual Save", 30)
 	save_btn.pressed.connect(_manual_save)
 	overlay_body.add_child(save_btn)
-	var title_btn := UIKit.wide_button("Save & Title", 32)
+	var title_btn := UIKit.wide_button("Save & Title", 30)
 	title_btn.pressed.connect(_to_title)
 	overlay_body.add_child(title_btn)
 	UIKit.focus_first(overlay)
@@ -232,6 +388,11 @@ func show_system_menu() -> void:
 
 func _equip(item_id: String) -> void:
 	status_text.emit(GameState.equip_item(item_id))
+	show_inventory()
+
+
+func _unequip(slot: String) -> void:
+	status_text.emit(GameState.unequip_slot(slot))
 	show_inventory()
 
 

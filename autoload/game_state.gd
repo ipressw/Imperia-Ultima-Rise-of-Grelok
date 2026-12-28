@@ -14,6 +14,20 @@ var credits: int = 50
 var inventory: Array = []
 var equipped_weapon: String = ""
 var equipped_armor: String = ""
+var equipment: Dictionary = {}
+var loadout_i: Dictionary = {}
+var loadout_ii: Dictionary = {}
+var active_loadout: int = 0
+var hotbar: Array = []
+var cooldowns: Dictionary = {}
+var body: Dictionary = {}
+var bleeding: Dictionary = {}
+var limb_injury: Dictionary = {}
+var pain: float = 0.0
+var shock: int = 0
+var daze: int = 0
+var shield_turns: int = 0
+var cloak_turns: int = 0
 var bank_credits: int = 0
 var bank_items: Array = []
 var bank_capacity: int = 12
@@ -26,6 +40,8 @@ var location: String = "station"
 var world_zone: String = "station"
 var player_x: float = 0.0
 var player_y: float = 0.0
+var player_tx: int = 0
+var player_ty: int = 0
 var frontier_node: String = "landing_pad"
 var quest_step: int = 0
 var raider_packs_cleared: int = 0
@@ -39,10 +55,14 @@ var log_lines: Array = []
 var pending_encounter: Dictionary = {}
 var combat_return: String = "station"
 var last_skill_gain: Dictionary = {}
+var selected_part: String = "torso"
+var world_turn: int = 0
 
 
 func _ready() -> void:
 	_reset_skills()
+	_reset_body()
+	_reset_equipment()
 
 
 func _reset_skills() -> void:
@@ -51,12 +71,40 @@ func _reset_skills() -> void:
 		skills[skill] = 0.0
 
 
+func _reset_body() -> void:
+	body.clear()
+	bleeding.clear()
+	limb_injury.clear()
+	for part in GameData.BODY_PARTS:
+		body[part] = 100.0
+		bleeding[part] = 0
+		limb_injury[part] = false
+	pain = 0.0
+	shock = 0
+	daze = 0
+	selected_part = "torso"
+
+
+func _reset_equipment() -> void:
+	equipment = {
+		"head": "", "chest": "", "hands": "", "boots": "",
+		"main_hand": "", "off_hand": "", "backpack": "",
+	}
+	loadout_i = {"main_hand": "", "off_hand": ""}
+	loadout_ii = {"main_hand": "", "off_hand": ""}
+	active_loadout = 0
+	equipped_weapon = ""
+	equipped_armor = ""
+
+
 func new_campaign(p_name: String, starting_skills: Array) -> void:
 	has_campaign = true
 	spacer_name = p_name.strip_edges()
 	if spacer_name.is_empty():
 		spacer_name = "Spacer"
 	_reset_skills()
+	_reset_body()
+	_reset_equipment()
 	for skill in starting_skills:
 		skills[str(skill)] = GameData.STARTING_SKILL
 	credits = 50
@@ -73,6 +121,8 @@ func new_campaign(p_name: String, starting_skills: Array) -> void:
 	world_zone = "station"
 	player_x = 0.0
 	player_y = 0.0
+	player_tx = 0
+	player_ty = 0
 	frontier_node = "landing_pad"
 	quest_step = 0
 	raider_packs_cleared = 0
@@ -85,12 +135,16 @@ func new_campaign(p_name: String, starting_skills: Array) -> void:
 	log_lines.clear()
 	pending_encounter.clear()
 	last_skill_gain.clear()
-	equipped_weapon = ""
-	equipped_armor = ""
+	cooldowns.clear()
+	shield_turns = 0
+	cloak_turns = 0
+	world_turn = 0
+	hotbar = GameData.starter_hotbar_for(starting_skills)
 	var kit: Array = GameData.starter_kit_for(starting_skills)
 	for item_id in kit:
 		add_item(str(item_id), false)
 	_auto_equip_from_inventory()
+	_sync_legacy_equipment()
 	recalc_vitals(true)
 	push_log("Welcome to the Imperial Space Station, %s. %s" % [spacer_name, GameData.CANON_INTRO])
 	changed.emit()
@@ -108,6 +162,20 @@ func to_dict() -> Dictionary:
 		"inventory": inventory.duplicate(true),
 		"equipped_weapon": equipped_weapon,
 		"equipped_armor": equipped_armor,
+		"equipment": equipment.duplicate(true),
+		"loadout_i": loadout_i.duplicate(true),
+		"loadout_ii": loadout_ii.duplicate(true),
+		"active_loadout": active_loadout,
+		"hotbar": hotbar.duplicate(true),
+		"cooldowns": cooldowns.duplicate(true),
+		"body": body.duplicate(true),
+		"bleeding": bleeding.duplicate(true),
+		"limb_injury": limb_injury.duplicate(true),
+		"pain": pain,
+		"shock": shock,
+		"daze": daze,
+		"shield_turns": shield_turns,
+		"cloak_turns": cloak_turns,
 		"bank_credits": bank_credits,
 		"bank_items": bank_items.duplicate(true),
 		"bank_capacity": bank_capacity,
@@ -120,6 +188,8 @@ func to_dict() -> Dictionary:
 		"world_zone": world_zone,
 		"player_x": player_x,
 		"player_y": player_y,
+		"player_tx": player_tx,
+		"player_ty": player_ty,
 		"frontier_node": frontier_node,
 		"quest_step": quest_step,
 		"raider_packs_cleared": raider_packs_cleared,
@@ -130,6 +200,8 @@ func to_dict() -> Dictionary:
 		"intro_seen": intro_seen,
 		"defeated_enemies": defeated_enemies.duplicate(true),
 		"log_lines": log_lines.duplicate(true),
+		"world_turn": world_turn,
+		"selected_part": selected_part,
 	}
 
 
@@ -145,8 +217,37 @@ func from_dict(data: Dictionary) -> void:
 	stamina = float(data.get("stamina", 80.0))
 	credits = int(data.get("credits", 0))
 	inventory = _as_item_array(data.get("inventory", []))
-	equipped_weapon = str(data.get("equipped_weapon", ""))
-	equipped_armor = str(data.get("equipped_armor", ""))
+	_reset_equipment()
+	var saved_eq: Dictionary = data.get("equipment", {})
+	if saved_eq.is_empty():
+		equipped_weapon = str(data.get("equipped_weapon", ""))
+		equipped_armor = str(data.get("equipped_armor", ""))
+		_migrate_legacy_equipment()
+	else:
+		for slot in equipment.keys():
+			equipment[slot] = str(saved_eq.get(slot, ""))
+	loadout_i = _as_loadout(data.get("loadout_i", {}), equipment)
+	loadout_ii = _as_loadout(data.get("loadout_ii", {}), equipment)
+	active_loadout = int(data.get("active_loadout", 0))
+	hotbar = _as_string_array(data.get("hotbar", []))
+	if hotbar.size() < 9:
+		hotbar = GameData.starter_hotbar_for(["Electromancy", "Arc-Blades"])
+	cooldowns = data.get("cooldowns", {})
+	if typeof(cooldowns) != TYPE_DICTIONARY:
+		cooldowns = {}
+	_reset_body()
+	var saved_body: Dictionary = data.get("body", {})
+	var saved_bleed: Dictionary = data.get("bleeding", {})
+	var saved_limb: Dictionary = data.get("limb_injury", {})
+	for part in GameData.BODY_PARTS:
+		body[part] = clampf(float(saved_body.get(part, 100.0)), 0.0, 100.0)
+		bleeding[part] = int(saved_bleed.get(part, 0))
+		limb_injury[part] = bool(saved_limb.get(part, false))
+	pain = float(data.get("pain", 0.0))
+	shock = int(data.get("shock", 0))
+	daze = int(data.get("daze", 0))
+	shield_turns = int(data.get("shield_turns", 0))
+	cloak_turns = int(data.get("cloak_turns", 0))
 	bank_credits = int(data.get("bank_credits", 0))
 	bank_items = _as_item_array(data.get("bank_items", []))
 	bank_capacity = int(data.get("bank_capacity", 12))
@@ -164,6 +265,8 @@ func from_dict(data: Dictionary) -> void:
 		world_zone = location
 	player_x = float(data.get("player_x", 0.0))
 	player_y = float(data.get("player_y", 0.0))
+	player_tx = int(data.get("player_tx", 0))
+	player_ty = int(data.get("player_ty", 0))
 	frontier_node = str(data.get("frontier_node", "landing_pad"))
 	quest_step = int(data.get("quest_step", 0))
 	raider_packs_cleared = int(data.get("raider_packs_cleared", 0))
@@ -174,10 +277,38 @@ func from_dict(data: Dictionary) -> void:
 	intro_seen = bool(data.get("intro_seen", false))
 	defeated_enemies = _as_string_array(data.get("defeated_enemies", []))
 	log_lines = _as_string_array(data.get("log_lines", []))
+	world_turn = int(data.get("world_turn", 0))
+	selected_part = str(data.get("selected_part", "torso"))
 	pending_encounter.clear()
+	_sync_legacy_equipment()
 	prune_buffs()
 	recalc_vitals(false)
 	changed.emit()
+
+
+func _as_loadout(value: Variant, fallback: Dictionary) -> Dictionary:
+	var out := {"main_hand": str(fallback.get("main_hand", "")), "off_hand": str(fallback.get("off_hand", ""))}
+	if typeof(value) == TYPE_DICTIONARY:
+		out["main_hand"] = str(value.get("main_hand", out["main_hand"]))
+		out["off_hand"] = str(value.get("off_hand", out["off_hand"]))
+	return out
+
+
+func _migrate_legacy_equipment() -> void:
+	if not equipped_weapon.is_empty():
+		equipment["main_hand"] = equipped_weapon
+	if not equipped_armor.is_empty():
+		var slot := str(GameData.item(equipped_armor).get("equip", "chest"))
+		if slot.is_empty():
+			slot = "chest"
+		equipment[slot] = equipped_armor
+	loadout_i["main_hand"] = str(equipment.get("main_hand", ""))
+	loadout_i["off_hand"] = str(equipment.get("off_hand", ""))
+
+
+func _sync_legacy_equipment() -> void:
+	equipped_weapon = str(equipment.get("main_hand", ""))
+	equipped_armor = str(equipment.get("chest", ""))
 
 
 func _as_item_array(value: Variant) -> Array:
@@ -277,7 +408,10 @@ func skill_gain_multiplier() -> float:
 
 
 func max_hp() -> float:
-	return 80.0 + skill_value("Resilience") * 0.45 + skill_value("Tactics & Defense") * 0.35 + armor_defense() * 1.5
+	var base := 80.0 + skill_value("Resilience") * 0.45 + skill_value("Tactics & Defense") * 0.35 + armor_defense() * 1.5
+	base *= 1.0 - clampf(pain / 180.0, 0.0, 0.35)
+	base *= 0.55 + 0.45 * (part_integrity("torso") / 100.0)
+	return maxf(24.0, base)
 
 
 func max_mana() -> float:
@@ -300,13 +434,20 @@ func recalc_vitals(fill: bool) -> void:
 
 
 func armor_defense() -> float:
-	return float(GameData.item(equipped_armor).get("defense", 0))
+	var total := 0.0
+	for slot in equipment.keys():
+		var item_id := str(equipment.get(slot, ""))
+		if item_id.is_empty():
+			continue
+		total += float(GameData.item(item_id).get("defense", 0))
+	return total
 
 
 func armor_weight() -> String:
-	if equipped_armor.is_empty():
+	var chest := str(equipment.get("chest", equipped_armor))
+	if chest.is_empty():
 		return "light"
-	return str(GameData.item(equipped_armor).get("weight", "light"))
+	return str(GameData.item(chest).get("weight", "light"))
 
 
 func weapon_class() -> String:
@@ -314,7 +455,25 @@ func weapon_class() -> String:
 
 
 func weapon_damage() -> float:
-	return float(GameData.item(equipped_weapon).get("damage", 4))
+	var dmg := float(GameData.item(equipped_weapon).get("damage", 4))
+	dmg *= 0.65 + 0.35 * ((part_integrity("left_arm") + part_integrity("right_arm")) / 200.0)
+	if bool(limb_injury.get("left_arm", false)) or bool(limb_injury.get("right_arm", false)):
+		dmg *= 0.75
+	return dmg
+
+
+func weapon_range() -> int:
+	return int(GameData.item(equipped_weapon).get("range", 1))
+
+
+func accuracy() -> float:
+	var acc := 0.78 + skill_value("Marksmanship") * 0.0015 + skill_value("Arc-Blades") * 0.001
+	acc -= pain * 0.002
+	if bool(limb_injury.get("left_arm", false)) or bool(limb_injury.get("right_arm", false)):
+		acc -= 0.18
+	if daze > 0:
+		acc -= 0.2
+	return clampf(acc, 0.25, 0.97)
 
 
 func has_wand() -> bool:
@@ -331,6 +490,32 @@ func mana_regen() -> float:
 		_:
 			regen *= 1.0
 	return maxf(1.0, regen)
+
+
+func energy_cost(base: int) -> int:
+	var cost := float(base)
+	if part_integrity("head") < 50.0:
+		cost *= 1.35
+	return maxi(0, int(ceil(cost)))
+
+
+func move_turn_cost() -> int:
+	if bool(limb_injury.get("left_leg", false)) or bool(limb_injury.get("right_leg", false)):
+		return 2
+	if part_integrity("left_leg") < 40.0 or part_integrity("right_leg") < 40.0:
+		return 2
+	return 1
+
+
+func part_integrity(part: String) -> float:
+	return float(body.get(part, 100.0))
+
+
+func is_bleeding() -> bool:
+	for part in GameData.BODY_PARTS:
+		if int(bleeding.get(part, 0)) > 0:
+			return true
+	return false
 
 
 func ship_data() -> Dictionary:
@@ -401,35 +586,128 @@ func bag_slots(bag: Array) -> int:
 
 
 func _auto_equip_from_inventory() -> void:
+	var second_weapon := ""
 	for entry in inventory:
 		var item_id := str(entry.get("id", ""))
-		var slot := str(GameData.item(item_id).get("slot", ""))
-		if slot == "weapon" and equipped_weapon.is_empty():
-			equipped_weapon = item_id
-		elif slot == "armor" and equipped_armor.is_empty():
-			equipped_armor = item_id
+		var data: Dictionary = GameData.item(item_id)
+		var slot := str(data.get("equip", ""))
+		if slot.is_empty():
+			continue
+		if str(equipment.get(slot, "")).is_empty():
+			equipment[slot] = item_id
+		elif slot == "main_hand" and second_weapon.is_empty() and item_id != str(equipment.get("main_hand", "")):
+			second_weapon = item_id
+	loadout_i["main_hand"] = str(equipment.get("main_hand", ""))
+	loadout_i["off_hand"] = str(equipment.get("off_hand", ""))
+	loadout_ii["main_hand"] = second_weapon if not second_weapon.is_empty() else str(equipment.get("main_hand", ""))
+	loadout_ii["off_hand"] = str(equipment.get("off_hand", ""))
+	_sync_legacy_equipment()
+
+
+func equipped_ids() -> Array:
+	var ids: Array = []
+	for slot in equipment.keys():
+		var item_id := str(equipment.get(slot, ""))
+		if not item_id.is_empty():
+			ids.append(item_id)
+	return ids
+
+
+func is_equipped(item_id: String) -> bool:
+	return equipped_ids().has(item_id)
 
 
 func equip_item(item_id: String) -> String:
 	var data: Dictionary = GameData.item(item_id)
-	var slot := str(data.get("slot", ""))
-	if slot != "weapon" and slot != "armor":
+	var slot := str(data.get("equip", ""))
+	if slot.is_empty():
 		return "That item cannot be equipped."
 	if count_item(item_id) <= 0:
 		return "You do not have that item."
-	if slot == "weapon":
-		equipped_weapon = item_id
-	else:
-		equipped_armor = item_id
+	equipment[slot] = item_id
+	if slot == "main_hand" or slot == "off_hand":
+		if active_loadout == 0:
+			loadout_i[slot] = item_id
+		else:
+			loadout_ii[slot] = item_id
+	_sync_legacy_equipment()
 	recalc_vitals(false)
 	changed.emit()
 	return "Equipped %s." % GameData.item_name(item_id)
 
 
-func use_consumable(item_id: String) -> String:
+func unequip_slot(slot: String) -> String:
+	if not equipment.has(slot) or str(equipment.get(slot, "")).is_empty():
+		return "Nothing equipped there."
+	var item_id := str(equipment[slot])
+	equipment[slot] = ""
+	if slot == "main_hand" or slot == "off_hand":
+		if active_loadout == 0:
+			loadout_i[slot] = ""
+		else:
+			loadout_ii[slot] = ""
+	_sync_legacy_equipment()
+	recalc_vitals(false)
+	changed.emit()
+	return "Unequipped %s." % GameData.item_name(item_id)
+
+
+func swap_loadout() -> String:
+	if active_loadout == 0:
+		loadout_i["main_hand"] = str(equipment.get("main_hand", ""))
+		loadout_i["off_hand"] = str(equipment.get("off_hand", ""))
+		active_loadout = 1
+		equipment["main_hand"] = str(loadout_ii.get("main_hand", ""))
+		equipment["off_hand"] = str(loadout_ii.get("off_hand", ""))
+	else:
+		loadout_ii["main_hand"] = str(equipment.get("main_hand", ""))
+		loadout_ii["off_hand"] = str(equipment.get("off_hand", ""))
+		active_loadout = 0
+		equipment["main_hand"] = str(loadout_i.get("main_hand", ""))
+		equipment["off_hand"] = str(loadout_i.get("off_hand", ""))
+	_sync_legacy_equipment()
+	changed.emit()
+	return "Loadout %s  ·  %s" % ["II" if active_loadout == 1 else "I", GameData.item_name(equipped_weapon) if equipped_weapon else "Unarmed"]
+
+
+func use_consumable(item_id: String, part: String = "") -> String:
 	var data: Dictionary = GameData.item(item_id)
 	if str(data.get("slot", "")) != "consumable":
 		return "That item cannot be used."
+	if count_item(item_id) <= 0:
+		return "None left."
+	var treat := str(data.get("treat", ""))
+	var target := part if not part.is_empty() else selected_part
+	if treat == "bandage":
+		if int(bleeding.get(target, 0)) <= 0:
+			return "No bleeding on %s." % target.replace("_", " ")
+		if not remove_item(item_id, 1):
+			return "None left."
+		bleeding[target] = 0
+		body[target] = minf(100.0, part_integrity(target) + 8.0)
+		try_gain_skill("Med-Tech")
+		changed.emit()
+		return "Bandaged %s. Bleeding stopped." % target.replace("_", " ")
+	if treat == "splint":
+		if target.find("arm") < 0 and target.find("leg") < 0:
+			return "Splints treat arms and legs."
+		if not bool(limb_injury.get(target, false)) and part_integrity(target) >= 80.0:
+			return "No limb injury on %s." % target.replace("_", " ")
+		if not remove_item(item_id, 1):
+			return "None left."
+		limb_injury[target] = false
+		body[target] = minf(100.0, part_integrity(target) + 35.0)
+		try_gain_skill("Med-Tech")
+		changed.emit()
+		return "Splinted %s." % target.replace("_", " ")
+	if treat == "pain":
+		if not remove_item(item_id, 1):
+			return "None left."
+		pain = maxf(0.0, pain - 40.0)
+		try_gain_skill("Med-Tech")
+		recalc_vitals(false)
+		changed.emit()
+		return "Painkillers dull the ache."
 	if not remove_item(item_id, 1):
 		return "None left."
 	hp = minf(max_hp(), hp + float(data.get("heal", 0)))
@@ -437,8 +715,77 @@ func use_consumable(item_id: String) -> String:
 	stamina = minf(max_stamina(), stamina + float(data.get("stamina", 0)))
 	if item_id == "med_stim" or item_id == "trauma_kit":
 		try_gain_skill("Med-Tech")
+		pain = maxf(0.0, pain - 8.0)
 	changed.emit()
 	return "Used %s." % GameData.item_name(item_id)
+
+
+func apply_hit(raw_damage: float, part: String = "", slash: bool = true) -> Dictionary:
+	var chosen := part
+	if chosen.is_empty() or not body.has(chosen):
+		chosen = GameData.BODY_PARTS[randi() % GameData.BODY_PARTS.size()]
+	var mitigated := raw_damage
+	if shield_turns > 0:
+		mitigated *= 0.45
+	mitigated = maxf(1.0, mitigated - armor_defense() * 0.35)
+	hp = maxf(0.0, hp - mitigated)
+	body[chosen] = maxf(0.0, part_integrity(chosen) - mitigated * 1.4)
+	pain = minf(100.0, pain + mitigated * 0.45)
+	var inflicted: PackedStringArray = []
+	if slash and randf() < 0.38:
+		bleeding[chosen] = int(bleeding.get(chosen, 0)) + 3
+		inflicted.append("Bleed")
+	if mitigated >= 10.0 and randf() < 0.28:
+		shock = maxi(shock, 2)
+		inflicted.append("Shock")
+	if chosen == "head" and randf() < 0.4:
+		daze = maxi(daze, 2)
+		inflicted.append("Daze")
+	if (chosen.find("arm") >= 0 or chosen.find("leg") >= 0) and part_integrity(chosen) < 55.0:
+		limb_injury[chosen] = true
+		inflicted.append("Limb Injury")
+	if pain >= 25.0:
+		inflicted.append("Pain")
+	recalc_vitals(false)
+	changed.emit()
+	return {"damage": mitigated, "part": chosen, "effects": inflicted}
+
+
+func tick_body() -> PackedStringArray:
+	var notes: PackedStringArray = []
+	var bleed_total := 0
+	for part in GameData.BODY_PARTS:
+		var ticks := int(bleeding.get(part, 0))
+		if ticks > 0:
+			bleed_total += 1
+			bleeding[part] = ticks - 1
+	if bleed_total > 0:
+		hp = maxf(0.0, hp - float(bleed_total) * 3.0)
+		notes.append("Bleed -%d" % (bleed_total * 3))
+	if shock > 0:
+		shock -= 1
+		mana = maxf(0.0, mana - 2.0)
+	if daze > 0:
+		daze -= 1
+	if pain > 0.0:
+		pain = maxf(0.0, pain - 1.5)
+	if shield_turns > 0:
+		shield_turns -= 1
+	if cloak_turns > 0:
+		cloak_turns -= 1
+	for ability_id in cooldowns.keys():
+		cooldowns[ability_id] = maxi(0, int(cooldowns[ability_id]) - 1)
+	mana = minf(max_mana(), mana + mana_regen())
+	stamina = minf(max_stamina(), stamina + 3.0)
+	world_turn += 1
+	recalc_vitals(false)
+	changed.emit()
+	return notes
+
+
+func treat_part(item_id: String, part: String) -> String:
+	selected_part = part
+	return use_consumable(item_id, part)
 
 
 func buy_item(item_id: String) -> String:
@@ -453,9 +800,8 @@ func buy_item(item_id: String) -> String:
 
 
 func sell_item(item_id: String) -> String:
-	if item_id == equipped_weapon or item_id == equipped_armor:
-		if count_item(item_id) <= 1:
-			return "Unequip that item before selling your last one."
+	if is_equipped(item_id) and count_item(item_id) <= 1:
+		return "Unequip that item before selling your last one."
 	if not remove_item(item_id, 1):
 		return "You do not have that item."
 	var price := GameData.vendor_price(item_id, skill_value("Mercantile"), false)
@@ -505,7 +851,7 @@ func withdraw_credits(amount: int) -> String:
 func deposit_item(item_id: String) -> String:
 	if bag_slots(bank_items) >= bank_capacity and count_item(item_id, bank_items) <= 0:
 		return "Bank storage is full. Purchase a capacity upgrade."
-	if item_id == equipped_weapon or item_id == equipped_armor:
+	if is_equipped(item_id):
 		return "Unequip that item before banking it."
 	if not remove_item(item_id, 1):
 		return "You do not have that item."
@@ -552,7 +898,7 @@ func apartment_store(item_id: String) -> String:
 		return "Purchase an apartment first."
 	if bag_slots(apartment_items) >= 20 and count_item(item_id, apartment_items) <= 0:
 		return "Apartment storage is full."
-	if item_id == equipped_weapon or item_id == equipped_armor:
+	if is_equipped(item_id):
 		return "Unequip that item first."
 	if not remove_item(item_id, 1):
 		return "You do not have that item."
@@ -597,11 +943,14 @@ func zuno_unlocked() -> bool:
 	return quest_step >= 3 or owns_ship() or grelok_defeated
 
 
-func remember_world(zone: String, pos: Vector2) -> void:
+func remember_world(zone: String, pos: Vector2, tile: Vector2i = Vector2i(-1, -1)) -> void:
 	world_zone = zone
 	location = "station" if zone == "station" or zone == "apartment" else zone
 	player_x = pos.x
 	player_y = pos.y
+	if tile.x >= 0:
+		player_tx = tile.x
+		player_ty = tile.y
 
 
 func mark_enemy_defeated(enemy_key: String) -> void:
@@ -626,6 +975,8 @@ func travel_to_zone(zone: String) -> String:
 	world_zone = zone
 	player_x = 0.0
 	player_y = 0.0
+	player_tx = 0
+	player_ty = 0
 	try_gain_skill("Astrogation")
 	hp = minf(max_hp(), hp + 8.0)
 	changed.emit()
@@ -645,6 +996,7 @@ func rest_lounge() -> String:
 	hp = minf(max_hp(), hp + max_hp() * 0.35)
 	mana = minf(max_mana(), mana + max_mana() * 0.35)
 	stamina = max_stamina()
+	pain = maxf(0.0, pain - 20.0)
 	changed.emit()
 	return "You rest in the Spaceport Lounge. Slight skill-gain buff for 1 hour."
 
@@ -654,8 +1006,26 @@ func rest_apartment() -> String:
 		return "You do not own an apartment."
 	_apply_buff("apartment_rest", "Rested Quarters", 1.30, 5400)
 	recalc_vitals(true)
+	_reset_body()
 	changed.emit()
 	return "You rest in your apartment. Stronger skill-gain buff and full recovery."
+
+
+func rest_until_healed() -> String:
+	var guard := 0
+	while guard < 40 and (hp < max_hp() - 0.5 or is_bleeding() or pain > 8.0):
+		hp = minf(max_hp(), hp + 4.0)
+		mana = minf(max_mana(), mana + mana_regen())
+		pain = maxf(0.0, pain - 4.0)
+		for part in GameData.BODY_PARTS:
+			body[part] = minf(100.0, part_integrity(part) + 3.0)
+			if int(bleeding.get(part, 0)) > 0:
+				bleeding[part] = int(bleeding[part]) - 1
+		guard += 1
+		world_turn += 1
+	recalc_vitals(false)
+	changed.emit()
+	return "You rest until the worst of the hurt fades. Turns passed: %d." % guard
 
 
 func _apply_buff(id: String, buff_name: String, skill_gain: float, duration_sec: int) -> void:
@@ -703,9 +1073,9 @@ func turn_in_quest() -> String:
 	quest_complete = true
 	credits += 600
 	add_item("cobalt_staff", false)
-	push_log("Command awards 600 CR and a Cobalt Holo-Staff.")
+	push_log("Command awards 600 CR and a Cobalt Arc-Staff.")
 	changed.emit()
-	return "Bounty closed. 600 Imperial Credits and a Cobalt Holo-Staff issued."
+	return "Bounty closed. 600 Imperial Credits and a Cobalt Arc-Staff issued."
 
 
 func note_combat_victory(encounter_id: String) -> void:
@@ -728,7 +1098,7 @@ func note_combat_victory(encounter_id: String) -> void:
 				quest_step = 5
 				push_log("Quest updated: Return to Command.")
 			add_item("siegebreaker_axe", false)
-			push_log("Grelok's Siegebreaker Arc-Axe recovered.")
+			push_log("Grelok's Siegebreaker Cleaver recovered.")
 	changed.emit()
 
 
@@ -747,6 +1117,9 @@ func defeat_penalty() -> void:
 	world_zone = "station"
 	player_x = 0.0
 	player_y = 0.0
+	player_tx = 0
+	player_ty = 0
+	_reset_body()
 	recalc_vitals(true)
 	push_log("You wake in the station medbay. Lost %d CR." % loss)
 	changed.emit()
@@ -762,3 +1135,11 @@ func push_log(text: String) -> void:
 func start_encounter(encounter: Dictionary, return_to: String) -> void:
 	pending_encounter = encounter.duplicate(true)
 	combat_return = return_to
+
+
+func cooldown_of(ability_id: String) -> int:
+	return int(cooldowns.get(ability_id, 0))
+
+
+func set_cooldown(ability_id: String, turns: int) -> void:
+	cooldowns[ability_id] = turns
