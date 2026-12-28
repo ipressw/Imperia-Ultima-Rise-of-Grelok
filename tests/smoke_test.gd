@@ -38,13 +38,14 @@ func _test_assets() -> void:
 	var missing: PackedStringArray = GameData.missing_assets()
 	if missing.size() > 0:
 		_fail("Missing assets: %s" % ", ".join(missing))
-	if GameData.ALL_ASSET_PATHS.size() != 94:
-		_fail("Expected 94 concept assets, found %d" % GameData.ALL_ASSET_PATHS.size())
-	for path in GameData.ALL_ASSET_PATHS:
+	var paths: PackedStringArray = GameData.collect_png_assets()
+	if paths.size() != 132:
+		_fail("Expected 132 concept assets, found %d" % paths.size())
+	for path in paths:
 		var tex: Texture2D = load(path)
 		if tex == null:
 			_fail("Could not load %s" % path)
-	print("Asset pack 94 PNGs ok")
+	print("Asset pack 132 PNGs ok")
 
 
 func _test_skill_curve() -> void:

@@ -5,8 +5,10 @@ const SKILL_CAP := 100.0
 const TOTAL_SKILL_CAP := 700.0
 const STARTING_SKILL := 50.0
 const TRAINER_CAP := 30.0
-const TILE := 48
-const VISION := 10
+const TILE := 64
+const VISION := 9
+const HUMANOID_HEIGHT := 88.0
+const BRUTE_HEIGHT := 96.0
 
 const SKILLS: Array[String] = [
 	"Electromancy",
@@ -41,13 +43,34 @@ const BODY_PARTS: Array[String] = [
 ]
 
 const TILES := {
-	"station_deck": "res://assets/tiles/station_deck_tile.png",
-	"station_wall": "res://assets/tiles/station_wall_tile.png",
-	"interior_floor": "res://assets/tiles/interior_floor_tile.png",
-	"arid_frontier": "res://assets/tiles/arid_frontier_tile.png",
-	"arid_rock": "res://assets/tiles/arid_rock_tile.png",
-	"zuno_volcanic": "res://assets/tiles/zuno_volcanic_tile.png",
-	"zuno_lava": "res://assets/tiles/zuno_lava_tile.png",
+	"station_deck": "res://assets/tiles/station_deck_tile_0.png",
+	"station_wall": "res://assets/tiles/station_wall_top.png",
+	"interior_floor": "res://assets/tiles/interior_floor_tile_0.png",
+	"arid_frontier": "res://assets/tiles/arid_frontier_tile_0.png",
+	"arid_rock": "res://assets/tiles/arid_wall_top.png",
+	"arid_wall": "res://assets/tiles/arid_wall_top.png",
+	"zuno_volcanic": "res://assets/tiles/zuno_volcanic_tile_0.png",
+	"zuno_lava": "res://assets/tiles/zuno_lava_tile_0.png",
+	"zuno_wall": "res://assets/tiles/zuno_wall_top.png",
+}
+
+const VFX := {
+	"contact_shadow": "res://assets/sprites/vfx/contact_shadow.png",
+	"electro_bolt": "res://assets/sprites/vfx/electro_bolt.png",
+	"light_glow_cyan": "res://assets/sprites/vfx/light_glow_cyan.png",
+	"light_glow_warm": "res://assets/sprites/vfx/light_glow_warm.png",
+	"slash_arc": "res://assets/sprites/vfx/slash_arc.png",
+	"wall_shadow_east": "res://assets/sprites/vfx/wall_shadow_east.png",
+	"wall_shadow_south": "res://assets/sprites/vfx/wall_shadow_south.png",
+}
+
+const DECALS := {
+	"station_grate": "res://assets/tiles/decals/station_grate.png",
+	"station_oil_stain": "res://assets/tiles/decals/station_oil_stain.png",
+	"arid_cracks": "res://assets/tiles/decals/arid_cracks.png",
+	"arid_bones_debris": "res://assets/tiles/decals/arid_bones_debris.png",
+	"zuno_ember_crack": "res://assets/tiles/decals/zuno_ember_crack.png",
+	"zuno_scorch": "res://assets/tiles/decals/zuno_scorch.png",
 }
 
 const CHAR_SPRITES := {
@@ -741,6 +764,40 @@ func tile_path(kind: String) -> String:
 	return str(TILES.get(kind, TILES["station_deck"]))
 
 
+func vfx_path(kind: String) -> String:
+	return str(VFX.get(kind, VFX["contact_shadow"]))
+
+
+func decal_path(kind: String) -> String:
+	return str(DECALS.get(kind, DECALS["station_grate"]))
+
+
+func collect_png_assets() -> PackedStringArray:
+	var out: PackedStringArray = []
+	_collect_pngs("res://assets", out)
+	out.sort()
+	return out
+
+
+func _collect_pngs(path: String, out: PackedStringArray) -> void:
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var entry := dir.get_next()
+	while entry != "":
+		if entry.begins_with("."):
+			entry = dir.get_next()
+			continue
+		var child := path.path_join(entry)
+		if dir.current_is_dir():
+			_collect_pngs(child, out)
+		elif entry.ends_with(".png"):
+			out.append(child)
+		entry = dir.get_next()
+	dir.list_dir_end()
+
+
 func starter_kit_for(skills: Array) -> Array[String]:
 	var kit: Array[String] = ["tattered_tunic", "med_stim", "med_stim", "bandage", "bandage", "splint", "painkillers"]
 	for skill in skills:
@@ -786,7 +843,7 @@ func vendor_price(item_id: String, mercantile: float, buying: bool) -> int:
 
 func missing_assets() -> PackedStringArray:
 	var missing: PackedStringArray = []
-	for path in ALL_ASSET_PATHS:
+	for path in collect_png_assets():
 		if not ResourceLoader.exists(path) and not FileAccess.file_exists(path):
 			missing.append(path)
 	return missing

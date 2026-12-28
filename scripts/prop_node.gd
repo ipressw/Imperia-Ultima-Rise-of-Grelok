@@ -3,32 +3,55 @@ extends Node2D
 
 var kind: String = "iron_crate"
 var sprite: Sprite2D
+var shadow: Sprite2D
 var glow: Sprite2D
+var light: PointLight2D
 var particles: CPUParticles2D
 var _t: float = 0.0
 var _base_scale: Vector2 = Vector2.ONE
+var _foot_y: float = 24.0
+var _sprite_y: float = 0.0
 var is_ship: bool = false
 
 
 func setup(p_kind: String, ship: bool = false) -> void:
 	kind = p_kind
 	is_ship = ship
+	_foot_y = Grid.TILE * 0.38
+	shadow = Sprite2D.new()
+	shadow.texture = load(GameData.vfx_path("contact_shadow"))
+	shadow.centered = true
+	shadow.position = Vector2(0, _foot_y)
+	shadow.z_index = -1
+	if shadow.texture:
+		var sw := (58.0 if ship else 42.0) / float(shadow.texture.get_width())
+		shadow.scale = Vector2(sw, sw * 0.8)
+	add_child(shadow)
 	sprite = Sprite2D.new()
 	var path := GameData.sprite_path(kind)
 	var tex: Texture2D = load(path)
 	sprite.texture = tex
-	var target_h := 52.0 if not ship else 46.0
+	sprite.centered = false
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var target_h := 96.0 if not ship else 78.0
+	if kind in ["iron_crate", "fuel_crate", "locked_footlocker", "barrel_pallet", "tavern_table", "sandbag_barricade", "steam_grate"]:
+		target_h = 70.0
 	if tex:
 		var s := target_h / maxf(float(tex.get_height()), 1.0)
 		_base_scale = Vector2(s, s)
 		sprite.scale = _base_scale
-	sprite.centered = true
-	sprite.offset = Vector2(0, -target_h * 0.28)
+		var foot := Vector2(float(tex.get_width()) * 0.5, float(tex.get_height()) - 4.0)
+		sprite.position = Vector2(-foot.x * s, _foot_y - foot.y * s)
+		_sprite_y = sprite.position.y
 	add_child(sprite)
 	glow = Sprite2D.new()
-	glow.texture = _glow_tex()
+	glow.texture = load(GameData.vfx_path("light_glow_warm"))
 	glow.modulate = Color(1, 1, 1, 0)
 	glow.z_index = -1
+	glow.position = Vector2(0, -8)
+	if glow.texture:
+		var gs := 90.0 / float(glow.texture.get_width())
+		glow.scale = Vector2(gs, gs)
 	add_child(glow)
 	particles = CPUParticles2D.new()
 	particles.emitting = false
@@ -39,39 +62,52 @@ func setup(p_kind: String, ship: bool = false) -> void:
 func _configure() -> void:
 	match kind:
 		"street_lantern", "forge_brazier":
-			glow.modulate = Color(1.0, 0.72, 0.28, 0.55)
+			_add_light(GameData.vfx_path("light_glow_warm"), Color(1.0, 0.78, 0.42), 1.15)
+			glow.texture = load(GameData.vfx_path("light_glow_warm"))
+			glow.modulate = Color(1.0, 0.78, 0.4, 0.35)
 			_embers(Color(1.0, 0.55, 0.18, 0.8), 8)
-		"arc_coil_tower":
-			glow.modulate = Color(0.3, 0.85, 1.0, 0.55)
-			_embers(Color(0.45, 0.9, 1.0, 0.9), 12)
+		"arc_coil_tower", "control_console", "holo_pedestal", "crystal_cryotank", "medbay_cryopod":
+			_add_light(GameData.vfx_path("light_glow_cyan"), Color(0.45, 0.9, 1.0), 1.05)
+			glow.texture = load(GameData.vfx_path("light_glow_cyan"))
+			glow.modulate = Color(0.4, 0.85, 1.0, 0.4)
+			_embers(Color(0.45, 0.9, 1.0, 0.9), 8)
 		"steam_grate":
 			_steam()
-		"crystal_cryotank", "medbay_cryopod", "holo_pedestal":
-			glow.modulate = Color(0.4, 0.85, 1.0, 0.45)
-			_embers(Color(0.55, 0.9, 1.0, 0.7), 7)
-		"imperial_banner":
-			pass
 		"brass_orrery":
-			glow.modulate = Color(1.0, 0.85, 0.4, 0.28)
+			glow.modulate = Color(1.0, 0.85, 0.4, 0.22)
 		_:
 			if is_ship:
-				glow.modulate = Color(1.0, 0.55, 0.2, 0.35)
+				_add_light(GameData.vfx_path("light_glow_warm"), Color(1.0, 0.55, 0.25), 0.7)
+				glow.modulate = Color(1.0, 0.55, 0.2, 0.28)
 				_embers(Color(1.0, 0.6, 0.25, 0.55), 6)
+
+
+func _add_light(path: String, color: Color, energy: float) -> void:
+	light = PointLight2D.new()
+	light.texture = load(path)
+	light.color = color
+	light.energy = energy
+	light.texture_scale = 1.35
+	light.position = Vector2(0, -6)
+	add_child(light)
 
 
 func _process(delta: float) -> void:
 	_t += delta
 	match kind:
 		"street_lantern", "forge_brazier":
-			var flicker := 0.45 + sin(_t * 11.0) * 0.08 + sin(_t * 17.0) * 0.05
-			glow.modulate.a = flicker
-			glow.scale = Vector2.ONE * (1.4 + sin(_t * 9.0) * 0.08)
+			var flicker := 0.95 + sin(_t * 11.0) * 0.08 + sin(_t * 17.0) * 0.05
+			if light:
+				light.energy = flicker
+			glow.modulate.a = 0.28 + sin(_t * 9.0) * 0.06
 		"arc_coil_tower":
-			glow.modulate.a = 0.4 + absf(sin(_t * 14.0)) * 0.35
+			if light:
+				light.energy = 0.85 + absf(sin(_t * 14.0)) * 0.4
 			sprite.modulate = Color(0.85 + absf(sin(_t * 18.0)) * 0.3, 0.95, 1.15)
-		"crystal_cryotank", "medbay_cryopod", "holo_pedestal":
-			glow.modulate.a = 0.3 + sin(_t * 2.4) * 0.15
-			sprite.position.y = sin(_t * 1.6) * 1.2
+		"crystal_cryotank", "medbay_cryopod", "holo_pedestal", "control_console":
+			if light:
+				light.energy = 0.9 + sin(_t * 2.4) * 0.12
+			sprite.position.y = _sprite_y + sin(_t * 1.6) * 1.2
 		"imperial_banner":
 			sprite.rotation = sin(_t * 2.0) * 0.08
 			sprite.skew = sin(_t * 2.6) * 0.06
@@ -80,9 +116,9 @@ func _process(delta: float) -> void:
 			sprite.modulate = Color(1.05, 1.0, 0.85 + sin(_t * 3.0) * 0.1)
 		_:
 			if is_ship:
-				sprite.position.y = sin(_t * 2.2) * 2.4
-				glow.modulate.a = 0.25 + sin(_t * 6.0) * 0.12
-				sprite.modulate = Color(1.0, 0.95 + sin(_t * 8.0) * 0.05, 0.9)
+				sprite.position.y = _sprite_y + sin(_t * 2.2) * 2.4
+				if light:
+					light.energy = 0.55 + sin(_t * 6.0) * 0.12
 
 
 func _embers(color: Color, amount: int) -> void:
@@ -111,16 +147,3 @@ func _steam() -> void:
 	particles.scale_amount_min = 3.0
 	particles.scale_amount_max = 6.0
 	particles.position = Vector2(0, -8)
-
-
-func _glow_tex() -> Texture2D:
-	var img := Image.create(48, 48, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	for y in 48:
-		for x in 48:
-			var nx := (x - 24) / 24.0
-			var ny := (y - 24) / 24.0
-			var d := nx * nx + ny * ny
-			if d <= 1.0:
-				img.set_pixel(x, y, Color(1, 1, 1, (1.0 - d) * 0.9))
-	return ImageTexture.create_from_image(img)

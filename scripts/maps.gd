@@ -21,6 +21,7 @@ var nodes: Array = []
 var containers: Array = []
 var spawn: Vector2i = Vector2i(24, 18)
 var lights: Array = []
+var roads: Dictionary = {}
 
 
 func build(p_zone: String) -> void:
@@ -38,6 +39,7 @@ func build(p_zone: String) -> void:
 	nodes.clear()
 	containers.clear()
 	lights.clear()
+	roads.clear()
 	match p_zone:
 		"apartment":
 			_build_apartment()
@@ -58,6 +60,10 @@ func is_walkable(tile: Vector2i) -> bool:
 	return in_bounds(tile) and bool(walkable.get(tile, false)) and not bool(walls.get(tile, false)) and not bool(lava.get(tile, false))
 
 
+func is_wall(tile: Vector2i) -> bool:
+	return not in_bounds(tile) or bool(walls.get(tile, false))
+
+
 func blocks_los(tile: Vector2i) -> bool:
 	return not in_bounds(tile) or bool(walls.get(tile, false))
 
@@ -67,6 +73,8 @@ func tile_kind(tile: Vector2i) -> String:
 		return "zuno_lava"
 	if bool(walls.get(tile, false)) or not bool(walkable.get(tile, false)):
 		return wall_kind
+	if bool(roads.get(tile, false)):
+		return "arid_road"
 	if bool(interiors.get(tile, false)):
 		return interior_kind
 	return floor_kind
@@ -288,10 +296,15 @@ func _build_frontier() -> void:
 	width = 50
 	height = 40
 	floor_kind = "arid_frontier"
-	wall_kind = "arid_rock"
+	wall_kind = "arid_wall"
 	interior_kind = "interior_floor"
 	_fill_all_walls()
 	_carve(2, 2, 47, 37, false)
+	for y in range(4, 28):
+		roads[Vector2i(24, y)] = true
+		roads[Vector2i(25, y)] = true
+	for x in range(16, 36):
+		roads[Vector2i(x, 18)] = true
 	# Rock outcrops
 	for tile in [Vector2i(12, 10), Vector2i(13, 10), Vector2i(12, 11), Vector2i(28, 8), Vector2i(29, 8), Vector2i(29, 9), Vector2i(8, 24), Vector2i(9, 24), Vector2i(9, 25), Vector2i(34, 26), Vector2i(35, 26), Vector2i(35, 27)]:
 		_set_wall(tile)
@@ -340,7 +353,7 @@ func _build_zuno() -> void:
 	width = 50
 	height = 40
 	floor_kind = "zuno_volcanic"
-	wall_kind = "arid_rock"
+	wall_kind = "zuno_wall"
 	interior_kind = "zuno_volcanic"
 	_fill_all_walls()
 	_carve(2, 2, 47, 37, false)

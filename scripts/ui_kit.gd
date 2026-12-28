@@ -14,7 +14,8 @@ const OK := Color("7dae78")
 const HP := Color("c45a4a")
 const MANA := Color("5aa0c4")
 const STAMINA := Color("d4b04a")
-const IRON := Color("3a3630")
+const IRON := Color("8a6840")
+const BRONZE := Color("b08958")
 
 
 static func apply_theme(root: Control) -> void:
@@ -30,12 +31,12 @@ static func build_theme() -> Theme:
 	theme.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.6))
 	theme.set_constant("shadow_offset_x", "Label", 1)
 	theme.set_constant("shadow_offset_y", "Label", 1)
-	theme.set_stylebox("panel", "PanelContainer", panel_box(PANEL, IRON, 1, 3))
-	theme.set_stylebox("normal", "Button", button_box(Color("2a2722"), IRON))
-	theme.set_stylebox("hover", "Button", button_box(Color("3a342c"), AMBER))
-	theme.set_stylebox("pressed", "Button", button_box(Color("4a4034"), AMBER))
-	theme.set_stylebox("disabled", "Button", button_box(Color("1c1b18"), Color("33302b")))
-	theme.set_stylebox("focus", "Button", button_box(Color("3a342c"), AMBER, 2))
+	theme.set_stylebox("panel", "PanelContainer", panel_box(PANEL, IRON, 2, 2))
+	theme.set_stylebox("normal", "Button", button_box(Color("241f1a"), IRON, 2))
+	theme.set_stylebox("hover", "Button", button_box(Color("3a3026"), BRONZE, 2))
+	theme.set_stylebox("pressed", "Button", button_box(Color("4a3c2c"), AMBER, 2))
+	theme.set_stylebox("disabled", "Button", button_box(Color("1c1b18"), Color("4a4034"), 2))
+	theme.set_stylebox("focus", "Button", button_box(Color("3a3026"), AMBER, 2))
 	theme.set_color("font_color", "Button", TEXT)
 	theme.set_color("font_hover_color", "Button", Color.WHITE)
 	theme.set_color("font_pressed_color", "Button", AMBER)
@@ -162,7 +163,7 @@ static func wide_button(text: String, min_h: float = 34.0) -> Button:
 
 static func panel() -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", panel_box(PANEL, IRON, 1, 3))
+	p.add_theme_stylebox_override("panel", panel_box(PANEL, IRON, 2, 2))
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return p

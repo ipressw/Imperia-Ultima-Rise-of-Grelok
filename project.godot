@@ -15,7 +15,7 @@ config/description="Single-player sci-fi RPG. Seamless tile-by-tile Imperial sta
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://icon.svg"
-boot_splash/bg_color=Color(0.043, 0.071, 0.125, 1)
+boot_splash/bg_color=Color(0.0235, 0.0275, 0.0392, 1)
 
 [autoload]
 
@@ -188,3 +188,4 @@ hotbar_9={
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0
+environment/defaults/default_clear_color=Color(0.0235, 0.0275, 0.0392, 1)

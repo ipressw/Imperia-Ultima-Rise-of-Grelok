@@ -123,10 +123,10 @@ func _build() -> void:
 	var dock := UIKit.hbox(3)
 	dock.mouse_filter = Control.MOUSE_FILTER_STOP
 	dock.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	dock.offset_left = -392
-	dock.offset_top = -96
-	dock.offset_right = -6
-	dock.offset_bottom = -64
+	dock.offset_left = -456
+	dock.offset_top = -42
+	dock.offset_right = -12
+	dock.offset_bottom = -8
 	add_child(dock)
 	_dock_btn(dock, "Inv", show_inventory)
 	_dock_btn(dock, "Skills", show_skills)
@@ -221,7 +221,7 @@ func _hotbar_hover(index: int) -> void:
 
 func _dock_btn(dock: HBoxContainer, text: String, cb: Callable) -> void:
 	var btn := UIKit.button(text, 28)
-	btn.custom_minimum_size = Vector2(56, 28)
+	btn.custom_minimum_size = Vector2(58, 28)
 	btn.pressed.connect(cb)
 	dock.add_child(btn)
 

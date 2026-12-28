@@ -48,6 +48,10 @@ func _ready() -> void:
 
 
 func _build_world() -> void:
+	RenderingServer.set_default_clear_color(Color("06070a"))
+	var ambient := CanvasModulate.new()
+	ambient.color = Color(0.58, 0.54, 0.50)
+	add_child(ambient)
 	tiles = TileLayer.new()
 	tiles.z_index = -10
 	add_child(tiles)
@@ -58,7 +62,11 @@ func _build_world() -> void:
 	actors_layer = Node2D.new()
 	actors_layer.y_sort_enabled = true
 	add_child(actors_layer)
+	for front in tiles.wall_fronts:
+		actors_layer.add_child(front)
+	_spawn_map_lights()
 	camera = Camera2D.new()
+	camera.zoom = Vector2(1.0, 1.0)
 	camera.position_smoothing_enabled = not instant
 	camera.position_smoothing_speed = 8.0
 	camera.limit_left = 0
@@ -119,7 +127,7 @@ func _build_ui() -> void:
 func _spawn_player() -> void:
 	player_actor = ActorSprite.new()
 	actors_layer.add_child(player_actor)
-	player_actor.setup("imperial_knight", 58.0)
+	player_actor.setup("imperial_knight", GameData.HUMANOID_HEIGHT)
 	player_tile = game_map.spawn
 	if GameState.player_tx > 0 or GameState.player_ty > 0:
 		var saved := Vector2i(GameState.player_tx, GameState.player_ty)
@@ -146,7 +154,7 @@ func _spawn_contents() -> void:
 		var actor := ActorSprite.new()
 		actor.position = Grid.tile_to_world(tile)
 		actors_layer.add_child(actor)
-		actor.setup(str(npc.get("sprite", "imperial_knight")), 54.0)
+		actor.setup(str(npc.get("sprite", "imperial_knight")), GameData.HUMANOID_HEIGHT)
 		npcs.append({"data": npc, "actor": actor, "tile": tile})
 	for enemy in game_map.enemies:
 		var key := str(enemy.get("key", ""))
@@ -188,7 +196,9 @@ func _spawn_enemy(enemy: Dictionary) -> void:
 	var tile: Vector2i = enemy["tile"]
 	actor.position = Grid.tile_to_world(tile)
 	actors_layer.add_child(actor)
-	actor.setup(str(data.get("sprite", "brute_raider")), 56.0 if not bool(data.get("boss", false)) else 68.0)
+	var sprite_key := str(data.get("sprite", "brute_raider"))
+	var tall := sprite_key in ["warlord_grelok", "mutant_brute", "brute_raider", "brute_hexer", "spore_beast"] or bool(data.get("boss", false))
+	actor.setup(sprite_key, GameData.BRUTE_HEIGHT if tall else GameData.HUMANOID_HEIGHT)
 	enemies.append({
 		"data": enemy,
 		"stats": data,
@@ -383,6 +393,7 @@ func _player_attack(foe: Dictionary) -> void:
 	else:
 		if not instant:
 			await player_actor.play_attack(foe["actor"].position)
+			_spawn_fx("slash", player_actor.position, foe["actor"].position)
 	var hit := randf() <= GameState.accuracy() or instant
 	if hit:
 		var dmg := GameState.weapon_damage() * GameState.damage_multiplier()
@@ -786,6 +797,7 @@ func _enemy_attack(foe: Dictionary) -> void:
 			_spawn_fx("arc_beam" if str(foe["stats"].get("sprite", "")) != "brute_hexer" else "void_vortex", foe["actor"].position, player_actor.position)
 		else:
 			foe["actor"].play_attack(player_actor.position)
+			_spawn_fx("slash", foe["actor"].position, player_actor.position)
 	var dmg := float(foe["stats"].get("damage", 8))
 	var result := GameState.apply_hit(dmg, "", not bool(foe["stats"].get("caster", false)))
 	player_actor.play_hit(foe["actor"].position)
@@ -1076,6 +1088,31 @@ func _hostile_nearby(radius: int) -> bool:
 	return false
 
 
+func _spawn_map_lights() -> void:
+	for light_data in game_map.lights:
+		var tile: Vector2i = light_data.get("tile", Vector2i.ZERO)
+		var color: Color = light_data.get("color", Color(1.0, 0.8, 0.45))
+		var warm := color.b < 0.7
+		var lamp := PointLight2D.new()
+		lamp.texture = load(GameData.vfx_path("light_glow_warm" if warm else "light_glow_cyan"))
+		lamp.color = color
+		lamp.energy = 1.15
+		lamp.texture_scale = 1.45
+		lamp.position = Grid.tile_to_world(tile)
+		add_child(lamp)
+	if game_map.zone_id == "zuno":
+		for tile in game_map.lava.keys():
+			if int(tile.y) % 4 != 0:
+				continue
+			var lava_light := PointLight2D.new()
+			lava_light.texture = load(GameData.vfx_path("light_glow_warm"))
+			lava_light.color = Color(1.0, 0.42, 0.12)
+			lava_light.energy = 0.95
+			lava_light.texture_scale = 1.2
+			lava_light.position = Grid.tile_to_world(tile)
+			add_child(lava_light)
+
+
 func _spawn_fx(kind: String, origin: Vector2, target: Vector2) -> void:
 	if instant:
 		return
@@ -1194,6 +1231,9 @@ func debug_melee_nearest() -> bool:
 	var hp_before := float(foe["hp"])
 	_hurt_enemy(foe, 12.0, true)
 	_ability_knockback(foe["tile"])
+	_refresh_vision()
+	if camera:
+		camera.position = player_actor.position
 	return float(foe.get("hp", 0.0)) < hp_before or not bool(foe.get("alive", true))
 
 
@@ -1210,6 +1250,9 @@ func debug_cast_wand() -> bool:
 	player_actor.position = Grid.tile_to_world(player_tile)
 	var before := float(foe["hp"])
 	_ability_beam(foe["tile"])
+	_refresh_vision()
+	if camera:
+		camera.position = player_actor.position
 	return float(foe.get("hp", 0.0)) < before or not bool(foe.get("alive", true))
 
 

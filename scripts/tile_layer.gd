@@ -2,40 +2,49 @@ class_name TileLayer
 extends Node2D
 
 var game_map: GameMap
-var sprites: Dictionary = {}
-var explored: Dictionary = {}
+var floor_sprites: Dictionary = {}
+var wall_sprites: Dictionary = {}
+var overlay_sprites: Dictionary = {}
+var lava_sprites: Array[Sprite2D] = []
+var cache: Dictionary = {}
+var lava_frame: int = 0
+var lava_timer: float = 0.0
+var visible_set: Dictionary = {}
+var explored_set: Dictionary = {}
 var visible_tiles: Dictionary = {}
+var explored: Dictionary = {}
 var hover: Vector2i = Vector2i(-1, -1)
 var hover_rect: ColorRect
+var wall_fronts: Array = []
 
 
 func setup(p_map: GameMap) -> void:
+	build(p_map)
+
+
+func build(p_map: GameMap) -> void:
 	game_map = p_map
 	for child in get_children():
 		child.queue_free()
-	sprites.clear()
-	var cache: Dictionary = {}
+	floor_sprites.clear()
+	wall_sprites.clear()
+	overlay_sprites.clear()
+	lava_sprites.clear()
+	wall_fronts.clear()
+	cache.clear()
+	visible_tiles.clear()
+	explored.clear()
+	y_sort_enabled = false
 	for y in game_map.height:
 		for x in game_map.width:
 			var tile := Vector2i(x, y)
-			var kind := game_map.tile_kind(tile)
-			if not cache.has(kind):
-				cache[kind] = load(GameData.tile_path(kind))
-			var spr := Sprite2D.new()
-			spr.texture = cache[kind]
-			spr.centered = false
-			spr.position = Vector2(x * Grid.TILE, y * Grid.TILE)
-			if spr.texture:
-				var sz := spr.texture.get_size()
-				spr.scale = Vector2(float(Grid.TILE) / sz.x, float(Grid.TILE) / sz.y)
-			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			add_child(spr)
-			sprites[tile] = spr
+			_build_tile(tile)
 	hover_rect = ColorRect.new()
 	hover_rect.size = Vector2(Grid.TILE, Grid.TILE)
-	hover_rect.color = Color(1, 0.9, 0.4, 0.18)
+	hover_rect.color = Color(1, 0.9, 0.4, 0.16)
 	hover_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hover_rect.visible = false
+	hover_rect.z_index = 2
 	add_child(hover_rect)
 	refresh_fow()
 
@@ -66,30 +75,222 @@ func compute_vision(origin: Vector2i, radius: int) -> void:
 	refresh_fow()
 
 
-func is_visible_tile(tile: Vector2i) -> bool:
-	return bool(visible_tiles.get(tile, false))
-
-
 func is_explored(tile: Vector2i) -> bool:
 	return bool(explored.get(tile, false))
 
 
 func refresh_fow() -> void:
-	for tile in sprites.keys():
-		var spr: Sprite2D = sprites[tile]
-		if bool(visible_tiles.get(tile, false)):
-			var warm := Color(1.12, 1.06, 0.96)
-			for light in game_map.lights:
-				var lt: Vector2i = light["tile"]
-				var dist := float(Grid.chebyshev(tile, lt))
-				var rad := float(light.get("radius", 4.0))
-				if dist <= rad:
-					var glow: Color = light.get("color", Color.WHITE)
-					warm = warm.lerp(glow, 0.22 * (1.0 - dist / maxf(rad, 1.0)))
-			spr.modulate = warm
-		elif bool(explored.get(tile, false)):
-			spr.modulate = Color(0.62, 0.58, 0.52)
-		else:
-			spr.modulate = Color(0.40, 0.36, 0.32)
-		if game_map.zone_id == "zuno":
-			spr.modulate = spr.modulate.lightened(0.12)
+	apply_visibility(visible_tiles, explored)
+
+
+func _process(delta: float) -> void:
+	if lava_sprites.is_empty():
+		return
+	lava_timer += delta
+	if lava_timer < 0.38:
+		return
+	lava_timer = 0.0
+	lava_frame = 1 - lava_frame
+	var tex: Texture2D = _tex("res://assets/tiles/zuno_lava_tile_%d.png" % lava_frame)
+	for sprite in lava_sprites:
+		if is_instance_valid(sprite):
+			sprite.texture = tex
+
+
+func _build_tile(tile: Vector2i) -> void:
+	var kind := game_map.tile_kind(tile)
+	var origin := Vector2(tile.x * Grid.TILE, tile.y * Grid.TILE)
+	if game_map.is_wall(tile):
+		_build_wall(tile, kind, origin)
+		return
+	var floor_tex := _floor_texture(kind, tile)
+	var floor := _sprite(floor_tex, origin, Vector2(Grid.TILE, Grid.TILE))
+	floor.z_index = -20
+	add_child(floor)
+	floor_sprites[tile] = floor
+	if kind == "zuno_lava":
+		lava_sprites.append(floor)
+	var decal_key := _decal_for(tile, kind)
+	if decal_key != "":
+		var decal := _sprite(_tex(GameData.decal_path(decal_key)), origin, Vector2(Grid.TILE, Grid.TILE))
+		decal.z_index = -18
+		decal.modulate = Color(1, 1, 1, 0.92)
+		add_child(decal)
+		overlay_sprites[tile] = decal
+	if game_map.is_wall(tile + Vector2i(0, -1)):
+		var south := _sprite(_tex(GameData.vfx_path("wall_shadow_south")), origin, Vector2(Grid.TILE, Grid.TILE * 0.55))
+		south.z_index = -16
+		add_child(south)
+		overlay_sprites[Vector2i(tile.x, tile.y + 1000)] = south
+	if game_map.is_wall(tile + Vector2i(-1, 0)):
+		var east := _sprite(_tex(GameData.vfx_path("wall_shadow_east")), origin, Vector2(Grid.TILE * 0.55, Grid.TILE))
+		east.z_index = -16
+		add_child(east)
+		overlay_sprites[Vector2i(tile.x + 2000, tile.y)] = east
+
+
+func _build_wall(tile: Vector2i, kind: String, origin: Vector2) -> void:
+	var top_path := _wall_top_path(kind)
+	var top := _sprite(_tex(top_path), origin, Vector2(Grid.TILE, Grid.TILE))
+	top.z_index = -12
+	add_child(top)
+	wall_sprites[tile] = top
+	var south := tile + Vector2i(0, 1)
+	var north := tile + Vector2i(0, -1)
+	var faces_south := south.y < game_map.height and not game_map.is_wall(south)
+	var faces_north := north.y >= 0 and not game_map.is_wall(north)
+	if faces_south or faces_north:
+		var front := _make_wall_front(tile, kind, faces_south)
+		wall_fronts.append(front)
+
+
+func apply_visibility(visible: Dictionary, explored: Dictionary) -> void:
+	visible_set = visible
+	explored_set = explored
+	for tile in floor_sprites.keys():
+		_modulate_tile(tile, floor_sprites[tile])
+	for key in wall_sprites.keys():
+		var tile: Vector2i = key
+		if tile.y < 0:
+			tile = Vector2i(tile.x, -tile.y - 1)
+		_modulate_tile(tile, wall_sprites[key])
+	for key in overlay_sprites.keys():
+		var tile: Vector2i = key
+		if tile.y >= 1000:
+			tile = Vector2i(tile.x, tile.y - 1000)
+		elif tile.x >= 2000:
+			tile = Vector2i(tile.x - 2000, tile.y)
+		_modulate_tile(tile, overlay_sprites[key])
+	for front in wall_fronts:
+		if front == null or not is_instance_valid(front):
+			continue
+		var wall_tile: Vector2i = front.get_meta("wall_tile", Vector2i.ZERO)
+		_modulate_tile(wall_tile, front)
+
+
+func is_visible_tile(tile: Vector2i) -> bool:
+	return bool(visible_tiles.get(tile, false)) or bool(visible_set.get(tile, false))
+
+
+func _make_wall_front(tile: Vector2i, kind: String, faces_south: bool) -> Node2D:
+	var holder := Node2D.new()
+	var sort_y := float((tile.y + 1) * Grid.TILE) if faces_south else float(tile.y * Grid.TILE + 2)
+	holder.position = Vector2(tile.x * Grid.TILE + Grid.TILE * 0.5, sort_y)
+	holder.set_meta("wall_tile", tile)
+	var front := Sprite2D.new()
+	front.texture = _tex(_wall_front_path(kind))
+	front.centered = false
+	front.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if front.texture:
+		front.scale = Vector2(float(Grid.TILE) / float(front.texture.get_width()), float(Grid.TILE) * 1.5 / float(front.texture.get_height()))
+	front.position = Vector2(-Grid.TILE * 0.5, -Grid.TILE * 1.5 if faces_south else -Grid.TILE * 0.35)
+	holder.add_child(front)
+	holder.set_meta("front_sprite", front)
+	return holder
+
+
+func _modulate_tile(tile: Vector2i, sprite: CanvasItem) -> void:
+	if sprite == null or not is_instance_valid(sprite):
+		return
+	if bool(visible_set.get(tile, false)):
+		sprite.modulate = Color(1, 1, 1, 1)
+	elif bool(explored_set.get(tile, false)):
+		sprite.modulate = Color(0.22, 0.21, 0.2, 1)
+	else:
+		sprite.modulate = Color(0.025, 0.028, 0.04, 1)
+
+
+func _floor_texture(kind: String, tile: Vector2i) -> Texture2D:
+	var variants: Array[String] = []
+	match kind:
+		"station_deck":
+			variants = [
+				"res://assets/tiles/station_deck_tile_0.png",
+				"res://assets/tiles/station_deck_tile_1.png",
+				"res://assets/tiles/station_deck_tile_2.png",
+				"res://assets/tiles/station_deck_tile_3.png",
+			]
+		"interior_floor":
+			variants = [
+				"res://assets/tiles/interior_floor_tile_0.png",
+				"res://assets/tiles/interior_floor_tile_1.png",
+				"res://assets/tiles/interior_floor_tile_2.png",
+			]
+		"arid_frontier":
+			variants = [
+				"res://assets/tiles/arid_frontier_tile_0.png",
+				"res://assets/tiles/arid_frontier_tile_1.png",
+				"res://assets/tiles/arid_frontier_tile_2.png",
+				"res://assets/tiles/arid_frontier_tile_3.png",
+			]
+		"arid_road":
+			variants = [
+				"res://assets/tiles/arid_road_tile_0.png",
+				"res://assets/tiles/arid_road_tile_1.png",
+			]
+		"zuno_volcanic":
+			variants = [
+				"res://assets/tiles/zuno_volcanic_tile_0.png",
+				"res://assets/tiles/zuno_volcanic_tile_1.png",
+				"res://assets/tiles/zuno_volcanic_tile_2.png",
+				"res://assets/tiles/zuno_volcanic_tile_3.png",
+			]
+		"zuno_lava":
+			variants = [
+				"res://assets/tiles/zuno_lava_tile_0.png",
+				"res://assets/tiles/zuno_lava_tile_1.png",
+			]
+		_:
+			return _tex(GameData.tile_path(kind))
+	var idx := absi(tile.x * 73856093 + tile.y * 19349663) % variants.size()
+	return _tex(variants[idx])
+
+
+func _decal_for(tile: Vector2i, kind: String) -> String:
+	var roll := absi(tile.x * 374761393 + tile.y * 668265263) % 11
+	if roll != 0:
+		return ""
+	match kind:
+		"station_deck", "interior_floor":
+			return "station_grate" if (tile.x + tile.y) % 2 == 0 else "station_oil_stain"
+		"arid_frontier", "arid_road":
+			return "arid_cracks" if (tile.x * 3 + tile.y) % 2 == 0 else "arid_bones_debris"
+		"zuno_volcanic":
+			return "zuno_ember_crack" if (tile.x + tile.y) % 2 == 0 else "zuno_scorch"
+		_:
+			return ""
+
+
+func _wall_top_path(kind: String) -> String:
+	if kind.begins_with("arid"):
+		return "res://assets/tiles/arid_wall_top.png"
+	if kind.begins_with("zuno"):
+		return "res://assets/tiles/zuno_wall_top.png"
+	return "res://assets/tiles/station_wall_top.png"
+
+
+func _wall_front_path(kind: String) -> String:
+	if kind.begins_with("arid"):
+		return "res://assets/tiles/arid_wall_front.png"
+	if kind.begins_with("zuno"):
+		return "res://assets/tiles/zuno_wall_front.png"
+	return "res://assets/tiles/station_wall_front.png"
+
+
+func _sprite(tex: Texture2D, origin: Vector2, size: Vector2) -> Sprite2D:
+	var sprite := Sprite2D.new()
+	sprite.texture = tex
+	sprite.centered = false
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.position = origin
+	if tex:
+		sprite.scale = Vector2(size.x / float(tex.get_width()), size.y / float(tex.get_height()))
+	return sprite
+
+
+func _tex(path: String) -> Texture2D:
+	if cache.has(path):
+		return cache[path]
+	var tex: Texture2D = load(path)
+	cache[path] = tex
+	return tex

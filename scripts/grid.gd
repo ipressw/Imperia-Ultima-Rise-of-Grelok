@@ -1,7 +1,7 @@
 class_name Grid
 extends RefCounted
 
-const TILE := 48
+const TILE := 64
 
 
 static func tile_to_world(tile: Vector2i) -> Vector2:

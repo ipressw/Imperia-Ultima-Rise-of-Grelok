@@ -25,8 +25,21 @@ func burst(p_kind: String, origin: Vector2, target: Vector2) -> void:
 	particles.spread = 180.0
 	particles.gravity = Vector2(0, 20)
 	add_child(particles)
+	if kind in ["slash", "chain_lightning", "arc_beam", "electromancy"]:
+		var sprite := Sprite2D.new()
+		sprite.texture = load(GameData.vfx_path("slash_arc" if kind == "slash" else "electro_bolt"))
+		sprite.centered = true
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		if sprite.texture:
+			var s := 72.0 / float(sprite.texture.get_width())
+			sprite.scale = Vector2(s, s)
+		var dir := (target - origin)
+		if dir.length() > 0.1:
+			sprite.rotation = dir.angle()
+			sprite.position = dir * 0.45
+		add_child(sprite)
 	match kind:
-		"chain_lightning", "arc_beam":
+		"chain_lightning", "arc_beam", "electromancy":
 			particles.color = Color(0.45, 0.85, 1.0)
 			particles.initial_velocity_min = 30.0
 			particles.initial_velocity_max = 70.0
@@ -60,6 +73,10 @@ func burst(p_kind: String, origin: Vector2, target: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	var a := clampf(1.0 - _t / _life, 0.0, 1.0)
+	for child in get_children():
+		if child is Sprite2D:
+			child.modulate.a = a
 	queue_redraw()
 
 
@@ -67,9 +84,11 @@ func _draw() -> void:
 	var a := clampf(1.0 - _t / _life, 0.0, 1.0)
 	var local_to := to_local(to_pos) if to_pos != Vector2.ZERO else Vector2.ZERO
 	match kind:
+		"slash":
+			pass
 		"chain_lightning":
 			_jagged(Vector2.ZERO, local_to, Color(0.55, 0.9, 1.0, a), 7)
-		"arc_beam":
+		"arc_beam", "electromancy":
 			draw_line(Vector2.ZERO, local_to, Color(0.4, 0.85, 1.0, a), 4.0)
 			draw_line(Vector2.ZERO, local_to, Color(1, 1, 1, a), 1.5)
 		"flame_jet":
