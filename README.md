@@ -33,25 +33,28 @@ Saves write to `user://savegame.json` (auto-save plus Menu → Manual Save).
 
 Base resolution **1280×720**, stretch mode `canvas_items`, aspect `expand`.
 
-## Download the Windows build (GitHub Actions)
+## Download the Windows build
 
-1. Open the repo **Actions** tab.
-2. Open the latest **Build Windows** run (runs on `push`, `pull_request`, and `workflow_dispatch`).
-3. Download the artifact **ImperiaUltima-RiseOfGrelok-Windows**.
+Every successful **Build Windows** run on `main` (`push` or **Run workflow**) publishes a rolling **Latest Playtest Build** on the Releases page.
+
+1. Open **[Releases](https://github.com/ipressw/Imperia-Ultima-Rise-of-Grelok/releases)**.
+2. Open **Latest Playtest Build**.
+3. Download `ImperiaUltima-RiseOfGrelok-Windows.zip`.
 4. Unzip it. You should see:
    - `ImperiaUltima-RiseOfGrelok-Windows/ImperiaUltima-RiseOfGrelok.exe`
 
 The `.exe` embeds the PCK. No extra DLLs are required.
 
-Tagged releases (`v*`) also attach `ImperiaUltima-RiseOfGrelok-Windows.zip`.
+Pull request builds still upload the same zip as the Actions artifact **ImperiaUltima-RiseOfGrelok-Windows**. Tagged releases (`v*`) also attach `ImperiaUltima-RiseOfGrelok-Windows.zip`.
 
 ## GameNative on Android (Add Custom Game)
 
 1. Install **GameNative** on the Android device.
-2. Copy `ImperiaUltima-RiseOfGrelok.exe` (or the unzipped Windows folder) onto the phone.
-3. In GameNative, choose **Add Custom Game**.
-4. Point it at `ImperiaUltima-RiseOfGrelok.exe`.
-5. Launch. The Compatibility renderer is required for Proton + FEX/Box64.
+2. On the phone, open **[Releases](https://github.com/ipressw/Imperia-Ultima-Rise-of-Grelok/releases)** and download `ImperiaUltima-RiseOfGrelok-Windows.zip` from **Latest Playtest Build**.
+3. Unzip the download.
+4. In GameNative, choose **Add Custom Game**.
+5. Point it at `ImperiaUltima-RiseOfGrelok.exe`.
+6. Launch. The Compatibility renderer is required for Proton + FEX/Box64.
 
 Touch taps work on every menu. A Bluetooth pad or GameNative's on-screen controls can drive focus + confirm.
 
