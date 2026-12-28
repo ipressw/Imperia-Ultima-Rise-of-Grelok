@@ -3,42 +3,32 @@ extends Control
 func _ready() -> void:
 	UIKit.full_rect(self)
 	UIKit.backdrop(self, "night_spaceport", 0.55)
-	var margin := UIKit.margin(UIKit.vbox(16), 48)
-	add_child(margin)
-	var col: VBoxContainer = margin.get_child(0)
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-
-	var kicker := UIKit.label("IMPERIAL SPACE COMMAND  ·  SINGLE-PLAYER SLICE", 14, UIKit.COBALT, HORIZONTAL_ALIGNMENT_CENTER)
-	col.add_child(kicker)
-	var title := UIKit.label("IMPERIA ULTIMA", 52, UIKit.AMBER, HORIZONTAL_ALIGNMENT_CENTER)
-	col.add_child(title)
-	var subtitle := UIKit.label("RISE OF GRELOK", 32, UIKit.COBALT, HORIZONTAL_ALIGNMENT_CENTER)
-	col.add_child(subtitle)
-	var blurb := UIKit.label("Turn-based sci-fi RPG  ·  Cobalt holo-steel  ·  Ultima-style skills", 16, UIKit.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	col.add_child(blurb)
-
+	var center := CenterContainer.new()
+	UIKit.full_rect(center)
+	add_child(center)
 	var card := UIKit.panel()
-	card.custom_minimum_size = Vector2(420, 0)
-	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	col.add_child(card)
-	var menu := UIKit.vbox(10)
-	card.add_child(menu)
+	card.custom_minimum_size = Vector2(460, 0)
+	center.add_child(card)
+	var col := UIKit.vbox(6)
+	col.custom_minimum_size = Vector2(440, 0)
+	card.add_child(col)
+	col.add_child(UIKit.label("IMPERIAL SPACE COMMAND", 12, UIKit.COBALT, HORIZONTAL_ALIGNMENT_CENTER))
+	col.add_child(UIKit.label("IMPERIA ULTIMA", 32, UIKit.AMBER, HORIZONTAL_ALIGNMENT_CENTER))
+	col.add_child(UIKit.label("RISE OF GRELOK", 20, UIKit.COBALT, HORIZONTAL_ALIGNMENT_CENTER))
+	col.add_child(UIKit.label("Free-roam outer rim  ·  FFT tactical combat  ·  Ultima skills", 12, UIKit.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	col.add_child(UIKit.label(GameData.CANON_INTRO, 12, UIKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER))
 
-	var new_btn := UIKit.button("New Campaign", 52)
+	var new_btn := UIKit.wide_button("New Campaign", 36)
 	new_btn.pressed.connect(_on_new)
-	menu.add_child(new_btn)
-
-	var cont := UIKit.button("Continue", 52)
+	col.add_child(new_btn)
+	var cont := UIKit.wide_button("Continue", 36)
 	cont.disabled = not SaveManager.has_save()
 	cont.pressed.connect(_on_continue)
-	menu.add_child(cont)
-
-	var quit_btn := UIKit.button("Quit", 52)
+	col.add_child(cont)
+	var quit_btn := UIKit.wide_button("Quit", 36)
 	quit_btn.pressed.connect(_on_quit)
-	menu.add_child(quit_btn)
-
-	var hint := UIKit.label("Mouse / touch click  ·  Keyboard & gamepad focus  ·  Enter to confirm", 13, UIKit.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	col.add_child(hint)
+	col.add_child(quit_btn)
+	col.add_child(UIKit.label("Click / tap  ·  WASD  ·  Gamepad stick + A", 11, UIKit.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 	UIKit.focus_first(self)
 
 
@@ -54,3 +44,7 @@ func _on_continue() -> void:
 func _on_quit() -> void:
 	SaveManager.autosave()
 	get_tree().quit()
+
+
+func debug_new() -> void:
+	_on_new()

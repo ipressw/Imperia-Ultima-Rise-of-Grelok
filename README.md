@@ -1,6 +1,6 @@
 # Imperia Ultima: Rise of Grelok
 
-Playable vertical slice of a **Godot 4.3** single-player turn-based sci-fi RPG. Target platforms: **Steam (Windows x86_64)** and immediate Android playtesting through **GameNative → Add Custom Game**.
+Playable vertical slice of a **Godot 4.3** single-player sci-fi RPG. Target platforms: **Steam (Windows x86_64)** and immediate Android playtesting through **GameNative → Add Custom Game**.
 
 Pinned engine: **Godot 4.3.stable** (`4.3.stable.official`). Renderer: **Compatibility / `gl_compatibility`** so the Windows build runs under GameNative Proton + FEX/Box64 and on Windows PCs / Steam Deck without Vulkan driver crashes.
 
@@ -8,16 +8,11 @@ Pinned engine: **Godot 4.3.stable** (`4.3.stable.official`). Renderer: **Compati
 
 1. **Title** — New Campaign, Continue, Quit.
 2. **Character Creation** — name your spacer and pick exactly **two** starting skills (50.0 each). Starter kit updates live.
-3. **Imperial Space Station** — click or focus a substation:
-   - **Center Plaza:** skill trainers (0–30), Imperium Bank, Command Quest Board
-   - **Trade:** weapons, armor, electromancy, med-tech; high-tier sets show concept art
-   - **Hangar:** shuttle to the Arid Frontier, shipwright, personal hangar
-   - **Housing:** apartment vendor, rest buff, overflow storage
-   - **Entertainment:** 1v1 arena wagers, Spaceport Lounge
-4. **Arid Frontier** — Landing Pad, Sandstone Bazaar, Scrap Canyon, Relay Outpost, Grelok's Citadel.
-5. **Turn-based combat** — Attack, Electromancy (wand/staff required), Skills, Items, Guard, Retreat.
+3. **Free roam** — walk the Imperial Space Station in real time. Center Plaza branches to Trade, Hangar, Housing, and Entertainment. Talk to NPCs for trainers, bank, vendors, quests, arena, and lounge.
+4. **Hangar shuttle** — Arid Frontier settlement/canyon with salvage nodes and visible brute raiders. Zuno Approach unlocks after the relay falls or a personal ship is registered.
+5. **FFT tactical combat** — isometric grid, CT turn order, Move / Action / Wait, Electromancy wand rules, and heavy-armor mana penalty.
 
-Skills use Ultima-style fractional gains (`+0.1` to `+0.5`), **100.0** per skill, **700.0** total.
+Skills use a progressive Ultima-style curve: brisk gains from 0–50, slower mid and veteran bands, and a steep grind from 90.0 to Grandmaster 100.0. Caps remain **100.0** per skill and **700.0** total.
 
 Saves write to `user://savegame.json` (auto-save plus Menu → Manual Save).
 
@@ -25,10 +20,11 @@ Saves write to `user://savegame.json` (auto-save plus Menu → Manual Save).
 
 | Action | Mouse / touch | Keyboard | Gamepad |
 | --- | --- | --- | --- |
-| Activate | Click / tap | Enter / Space | A |
+| Walk | Click / tap | WASD / arrows | Left stick |
+| Interact / confirm | Click NPC / tap | E / Enter | A |
 | Move focus | — | Tab / arrows | D-pad / stick |
 | Back / menu | Menu button | Esc | Start / B |
-| Pack | Pack | I | X |
+| Gear | Gear | I | X |
 | Skills | Skills | K | Y |
 
 Base resolution **1280×720**, stretch mode `canvas_items`, aspect `expand`.
@@ -53,7 +49,7 @@ Tagged releases (`v*`) also attach `ImperiaUltima-RiseOfGrelok-Windows.zip`.
 4. Point it at `ImperiaUltima-RiseOfGrelok.exe`.
 5. Launch. The Compatibility renderer is required for Proton + FEX/Box64.
 
-Touch taps work on every menu. A Bluetooth pad or GameNative's on-screen controls can drive focus + confirm.
+Touch taps work for walking, NPC talk, and every menu. A Bluetooth pad or GameNative's on-screen controls can drive movement, confirm, and combat.
 
 ## Local Godot 4.3 export (Windows)
 
@@ -63,6 +59,9 @@ Use **Godot 4.3.stable** only, matching CI:
 # Import + sanity check
 godot --headless --path . --import
 godot --headless --path . --quit
+
+# Automated smoke test
+godot --headless --path . --script res://tests/smoke_test.gd
 
 # Windows x86_64 release (embedded PCK)
 mkdir -p ImperiaUltima-RiseOfGrelok-Windows
@@ -78,13 +77,14 @@ This slice ships a clean Windows folder ready for a Steam depot. Before a store 
 1. Create the Steamworks app and Windows depot.
 2. Integrate [GodotSteam](https://godotsteam.com/) (or the Steamworks SDK) for overlay, achievements, and cloud saves mapped from `user://savegame.json`.
 3. Keep the **Compatibility** renderer unless a dedicated Vulkan QA pass is done on Deck + Windows.
-4. Add Steam Input glyphs on top of the existing keyboard/gamepad focus flow.
+4. Add Steam Input glyphs on top of the existing keyboard/gamepad flow.
 5. Replace the placeholder SVG icon with a Steam capsule set.
 
 ## Project layout
 
 - `project.godot` — Godot 4.3, 1280×720, `gl_compatibility`
 - `autoload/` — game data, campaign state, save/load
-- `scripts/` — title, creation, station hub, frontier, combat, HUD
-- `assets/art/` — approved concept art used as portraits, hub map, gear cards, and battle backdrops
+- `scripts/` — title, creation, free roam, dialogue, FFT combat, HUD, sprite rigs
+- `assets/art/` — approved concept art used as animated backdrops, portraits, and battle plates
+- `tests/smoke_test.gd` — headless Character Creation → roam → combat → save/load
 - `.github/workflows/build-windows.yml` — pinned Godot 4.3 Windows export

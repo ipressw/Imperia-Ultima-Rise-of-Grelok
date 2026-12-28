@@ -1,12 +1,10 @@
-extends Control
+extends Node
 
-var current_screen: Control
+var current_screen: Node
 
 
 func _ready() -> void:
 	add_to_group("main")
-	UIKit.full_rect(self)
-	UIKit.apply_theme(self)
 	show_title()
 
 
@@ -15,13 +13,14 @@ func _notification(what: int) -> void:
 		SaveManager.autosave()
 
 
-func _swap(screen: Control) -> void:
+func _swap(screen: Node) -> void:
 	if current_screen:
 		current_screen.queue_free()
 	current_screen = screen
-	UIKit.full_rect(screen)
 	add_child(screen)
-	UIKit.apply_theme(screen)
+	if screen is Control:
+		UIKit.full_rect(screen)
+		UIKit.apply_theme(screen)
 
 
 func show_title() -> void:
@@ -33,15 +32,23 @@ func show_character_creation() -> void:
 
 
 func show_station() -> void:
+	GameState.world_zone = "station"
 	GameState.location = "station"
-	SaveManager.autosave()
-	_swap(preload("res://scripts/station_hub.gd").new())
+	show_free_roam()
 
 
 func show_frontier() -> void:
+	GameState.world_zone = "frontier"
 	GameState.location = "frontier"
+	show_free_roam()
+
+
+func show_free_roam() -> void:
+	if GameState.world_zone.is_empty():
+		GameState.world_zone = "station"
+	GameState.location = "station" if GameState.world_zone == "station" or GameState.world_zone == "apartment" else GameState.world_zone
 	SaveManager.autosave()
-	_swap(preload("res://scripts/frontier.gd").new())
+	_swap(preload("res://scripts/free_roam.gd").new())
 
 
 func show_combat() -> void:
@@ -49,7 +56,4 @@ func show_combat() -> void:
 
 
 func continue_campaign() -> void:
-	if GameState.location == "frontier":
-		show_frontier()
-	else:
-		show_station()
+	show_free_roam()
