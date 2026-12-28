@@ -2,6 +2,7 @@ extends Node
 
 signal changed
 signal message(text: String)
+signal skill_gained(skill: String, amount: float, new_value: float)
 
 var has_campaign: bool = false
 var spacer_name: String = "Spacer"
@@ -22,6 +23,9 @@ var owned_ships: Array = []
 var active_ship: String = ""
 var buffs: Array = []
 var location: String = "station"
+var world_zone: String = "station"
+var player_x: float = 0.0
+var player_y: float = 0.0
 var frontier_node: String = "landing_pad"
 var quest_step: int = 0
 var raider_packs_cleared: int = 0
@@ -29,9 +33,12 @@ var cores_salvaged: int = 0
 var sentinels_cleared: bool = false
 var grelok_defeated: bool = false
 var quest_complete: bool = false
+var intro_seen: bool = false
+var defeated_enemies: Array = []
 var log_lines: Array = []
 var pending_encounter: Dictionary = {}
-var combat_return: String = "frontier"
+var combat_return: String = "station"
+var last_skill_gain: Dictionary = {}
 
 
 func _ready() -> void:
@@ -63,6 +70,9 @@ func new_campaign(p_name: String, starting_skills: Array) -> void:
 	active_ship = ""
 	buffs.clear()
 	location = "station"
+	world_zone = "station"
+	player_x = 0.0
+	player_y = 0.0
 	frontier_node = "landing_pad"
 	quest_step = 0
 	raider_packs_cleared = 0
@@ -70,8 +80,11 @@ func new_campaign(p_name: String, starting_skills: Array) -> void:
 	sentinels_cleared = false
 	grelok_defeated = false
 	quest_complete = false
+	intro_seen = false
+	defeated_enemies.clear()
 	log_lines.clear()
 	pending_encounter.clear()
+	last_skill_gain.clear()
 	equipped_weapon = ""
 	equipped_armor = ""
 	var kit: Array = GameData.starter_kit_for(starting_skills)
@@ -79,7 +92,7 @@ func new_campaign(p_name: String, starting_skills: Array) -> void:
 		add_item(str(item_id), false)
 	_auto_equip_from_inventory()
 	recalc_vitals(true)
-	push_log("Welcome to the Imperial Space Station, %s." % spacer_name)
+	push_log("Welcome to the Imperial Space Station, %s. %s" % [spacer_name, GameData.CANON_INTRO])
 	changed.emit()
 
 
@@ -104,6 +117,9 @@ func to_dict() -> Dictionary:
 		"active_ship": active_ship,
 		"buffs": buffs.duplicate(true),
 		"location": location,
+		"world_zone": world_zone,
+		"player_x": player_x,
+		"player_y": player_y,
 		"frontier_node": frontier_node,
 		"quest_step": quest_step,
 		"raider_packs_cleared": raider_packs_cleared,
@@ -111,6 +127,8 @@ func to_dict() -> Dictionary:
 		"sentinels_cleared": sentinels_cleared,
 		"grelok_defeated": grelok_defeated,
 		"quest_complete": quest_complete,
+		"intro_seen": intro_seen,
+		"defeated_enemies": defeated_enemies.duplicate(true),
 		"log_lines": log_lines.duplicate(true),
 	}
 
@@ -141,6 +159,11 @@ func from_dict(data: Dictionary) -> void:
 		if typeof(buff) == TYPE_DICTIONARY:
 			buffs.append(buff)
 	location = str(data.get("location", "station"))
+	world_zone = str(data.get("world_zone", location))
+	if world_zone.is_empty():
+		world_zone = location
+	player_x = float(data.get("player_x", 0.0))
+	player_y = float(data.get("player_y", 0.0))
 	frontier_node = str(data.get("frontier_node", "landing_pad"))
 	quest_step = int(data.get("quest_step", 0))
 	raider_packs_cleared = int(data.get("raider_packs_cleared", 0))
@@ -148,6 +171,8 @@ func from_dict(data: Dictionary) -> void:
 	sentinels_cleared = bool(data.get("sentinels_cleared", false))
 	grelok_defeated = bool(data.get("grelok_defeated", false))
 	quest_complete = bool(data.get("quest_complete", false))
+	intro_seen = bool(data.get("intro_seen", false))
+	defeated_enemies = _as_string_array(data.get("defeated_enemies", []))
 	log_lines = _as_string_array(data.get("log_lines", []))
 	pending_encounter.clear()
 	prune_buffs()
@@ -187,11 +212,43 @@ func total_skills() -> float:
 	return total
 
 
+func skill_gain_chance(current: float) -> float:
+	if current >= GameData.SKILL_CAP:
+		return 0.0
+	if current < 50.0:
+		return 0.78
+	if current < 80.0:
+		return 0.40
+	if current < 90.0:
+		return 0.18
+	var t := clampf((current - 90.0) / 10.0, 0.0, 1.0)
+	return 0.07 * pow(0.12, t)
+
+
+func skill_gain_amount(current: float) -> float:
+	if current < 50.0:
+		return snappedf(randf_range(0.3, 0.5), 0.1)
+	if current < 80.0:
+		return snappedf(randf_range(0.1, 0.3), 0.1)
+	return 0.1
+
+
+func try_gain_skill(skill: String, force_roll: float = -1.0) -> float:
+	if not skills.has(skill):
+		return 0.0
+	var current := skill_value(skill)
+	var chance := skill_gain_chance(current)
+	var roll := force_roll if force_roll >= 0.0 else randf()
+	if roll > chance:
+		return 0.0
+	return gain_skill(skill, skill_gain_amount(current))
+
+
 func gain_skill(skill: String, amount: float = -1.0) -> float:
 	if not skills.has(skill):
 		return 0.0
 	if amount < 0.0:
-		amount = snappedf(randf_range(0.1, 0.5), 0.1)
+		amount = skill_gain_amount(skill_value(skill))
 	amount *= skill_gain_multiplier()
 	amount = snappedf(amount, 0.1)
 	var current := skill_value(skill)
@@ -204,7 +261,9 @@ func gain_skill(skill: String, amount: float = -1.0) -> float:
 	if gained <= 0.0:
 		return 0.0
 	skills[skill] = snappedf(current + gained, 0.1)
+	last_skill_gain = {"skill": skill, "amount": gained, "value": skills[skill]}
 	push_log("%s +%.1f  (%.1f)" % [skill, gained, skills[skill]])
+	skill_gained.emit(skill, gained, skills[skill])
 	changed.emit()
 	return gained
 
@@ -377,7 +436,7 @@ func use_consumable(item_id: String) -> String:
 	mana = minf(max_mana(), mana + float(data.get("mana", 0)))
 	stamina = minf(max_stamina(), stamina + float(data.get("stamina", 0)))
 	if item_id == "med_stim" or item_id == "trauma_kit":
-		gain_skill("Med-Tech")
+		try_gain_skill("Med-Tech")
 	changed.emit()
 	return "Used %s." % GameData.item_name(item_id)
 
@@ -388,7 +447,7 @@ func buy_item(item_id: String) -> String:
 		return "Not enough Imperial Credits."
 	credits -= price
 	add_item(item_id, false)
-	gain_skill("Mercantile")
+	try_gain_skill("Mercantile")
 	changed.emit()
 	return "Purchased %s for %d CR." % [GameData.item_name(item_id), price]
 
@@ -401,7 +460,7 @@ func sell_item(item_id: String) -> String:
 		return "You do not have that item."
 	var price := GameData.vendor_price(item_id, skill_value("Mercantile"), false)
 	credits += price
-	gain_skill("Mercantile")
+	try_gain_skill("Mercantile")
 	changed.emit()
 	return "Sold %s for %d CR." % [GameData.item_name(item_id), price]
 
@@ -524,7 +583,7 @@ func buy_ship(ship_id: String) -> String:
 	credits -= price
 	owned_ships.append(ship_id)
 	active_ship = ship_id
-	gain_skill("Astrogation")
+	try_gain_skill("Astrogation")
 	recalc_vitals(false)
 	changed.emit()
 	return "Purchased the %s. Shuttle fares are waived while you own a ship." % data.get("name", ship_id)
@@ -534,19 +593,51 @@ func shuttle_fare() -> int:
 	return 0 if owns_ship() else 25
 
 
-func travel_to_frontier() -> String:
+func zuno_unlocked() -> bool:
+	return quest_step >= 3 or owns_ship() or grelok_defeated
+
+
+func remember_world(zone: String, pos: Vector2) -> void:
+	world_zone = zone
+	location = "station" if zone == "station" or zone == "apartment" else zone
+	player_x = pos.x
+	player_y = pos.y
+
+
+func mark_enemy_defeated(enemy_key: String) -> void:
+	if enemy_key.is_empty() or defeated_enemies.has(enemy_key):
+		return
+	defeated_enemies.append(enemy_key)
+
+
+func enemy_is_defeated(enemy_key: String) -> bool:
+	return defeated_enemies.has(enemy_key)
+
+
+func travel_to_zone(zone: String) -> String:
+	if zone == "zuno" and not zuno_unlocked():
+		return "Zuno Approach is locked. Clear the frontier relay or register a personal ship first."
 	var fare := shuttle_fare()
-	if credits < fare:
+	if zone != "station" and credits < fare:
 		return "Shuttle fare is %d CR." % fare
-	credits -= fare
-	location = "frontier"
-	frontier_node = "landing_pad"
-	gain_skill("Astrogation")
+	if zone != "station":
+		credits -= fare
+	location = "station" if zone == "station" or zone == "apartment" else zone
+	world_zone = zone
+	player_x = 0.0
+	player_y = 0.0
+	try_gain_skill("Astrogation")
 	hp = minf(max_hp(), hp + 8.0)
 	changed.emit()
+	if zone == "station":
+		return "Imperial Shuttle returns to the station hangar."
 	if fare > 0:
-		return "Imperial Shuttle departs. Fare %d CR." % fare
-	return "Your personal ship clears the hangar. No shuttle fare."
+		return "Imperial Shuttle departs for %s. Fare %d CR." % [GameData.ZONE_TITLES.get(zone, zone), fare]
+	return "Your personal ship clears the hangar for %s." % GameData.ZONE_TITLES.get(zone, zone)
+
+
+func travel_to_frontier() -> String:
+	return travel_to_zone("frontier")
 
 
 func rest_lounge() -> String:
@@ -602,7 +693,7 @@ func accept_quest() -> String:
 		return "The Rise of Grelok bounty is already underway."
 	quest_step = 1
 	changed.emit()
-	return "Bounty accepted: Break the Bazaar Raiders on the Arid Frontier."
+	return "Bounty accepted: Break Grelok's brute raiders on the Arid Frontier."
 
 
 func turn_in_quest() -> String:
@@ -628,7 +719,9 @@ func note_combat_victory(encounter_id: String) -> void:
 			sentinels_cleared = true
 			if quest_step == 3:
 				quest_step = 4
-				push_log("Quest updated: Storm Grelok's Citadel.")
+				push_log("Quest updated: Storm Zuno Approach and break Grelok's citadel.")
+		"zuno_patrol":
+			push_log("Zuno patrol broken. The citadel still holds.")
 		"grelok_boss":
 			grelok_defeated = true
 			if quest_step == 4:
@@ -651,6 +744,9 @@ func defeat_penalty() -> void:
 	var loss := int(credits * 0.1)
 	credits = max(0, credits - loss)
 	location = "station"
+	world_zone = "station"
+	player_x = 0.0
+	player_y = 0.0
 	recalc_vitals(true)
 	push_log("You wake in the station medbay. Lost %d CR." % loss)
 	changed.emit()

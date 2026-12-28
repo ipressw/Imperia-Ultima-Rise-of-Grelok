@@ -313,75 +313,85 @@ const QUEST_STEPS := [
 	{
 		"id": 0,
 		"title": "Report to Command",
-		"detail": "Accept the Rise of Grelok bounty at the Command Quest Board in Center Plaza.",
+		"detail": "Walk Center Plaza and speak with the Imperial Faction Quest Commander. Rival houses have united against Grelok's brute horde.",
 	},
 	{
 		"id": 1,
-		"title": "Break the Bazaar Raiders",
-		"detail": "Travel to the Arid Frontier and defeat Frontier Raiders at the Sandstone Bazaar (2 packs).",
+		"title": "Break the Frontier Raiders",
+		"detail": "Take the Hangar shuttle to the Arid Frontier and defeat two brute raider packs raiding the settlement for supplies.",
 	},
 	{
 		"id": 2,
 		"title": "Salvage Relay Cores",
-		"detail": "Work Scrap Canyon salvage nodes until you recover 3 Energy Cores.",
+		"detail": "Work the Scrap Canyon salvage and mining nodes until you recover 3 Energy Cores.",
 	},
 	{
 		"id": 3,
 		"title": "Silence the Relay",
-		"detail": "Clear Rogue Sentinels at the Relay Outpost.",
+		"detail": "Engage the brute-held relay crew on the Arid Frontier and restore Imperial control.",
 	},
 	{
 		"id": 4,
-		"title": "Storm Grelok's Citadel",
-		"detail": "Assault Grelok's Citadel and defeat Warlord Grelok.",
+		"title": "Storm Zuno Approach",
+		"detail": "Shuttle to volcanic Zuno, Grelok's outer-rim forward stronghold, and defeat Warlord Grelok in his dark-magic citadel.",
 	},
 	{
 		"id": 5,
 		"title": "Return to Command",
-		"detail": "Report victory at the Command Quest Board and claim the Imperial bounty.",
+		"detail": "Walk back to Center Plaza and report victory to the Quest Commander.",
 	},
 	{
 		"id": 6,
 		"title": "Rise of Grelok — Complete",
-		"detail": "The citadel is broken. The station remembers your name.",
+		"detail": "Zuno's citadel is broken. The united Imperium remembers your name.",
 	},
 ]
 
 const ENEMIES := {
 	"frontier_raider": {
-		"name": "Frontier Raider",
+		"name": "Brute Raider",
 		"hp": 42, "damage": 9, "speed": 10, "credits": 18, "xp_skill": "Marksmanship",
-		"art": "arid_frontier",
+		"art": "arid_frontier", "rig": "brute", "move": 3, "attack_range": 1,
 	},
 	"dune_stalker": {
-		"name": "Dune Stalker",
+		"name": "Brute Stalker",
 		"hp": 36, "damage": 11, "speed": 14, "credits": 16, "xp_skill": "Stealth & Recon",
-		"art": "arid_frontier",
+		"art": "arid_frontier", "rig": "brute", "move": 4, "attack_range": 1,
 	},
 	"rogue_sentinel": {
-		"name": "Rogue Sentinel",
+		"name": "Brute Relay Guard",
 		"hp": 58, "damage": 12, "speed": 8, "credits": 28, "xp_skill": "Cyber-Engineering",
-		"art": "sallet_skirmish",
+		"art": "sallet_skirmish", "rig": "brute", "move": 3, "attack_range": 1,
+	},
+	"zuno_brute": {
+		"name": "Zuno Brute",
+		"hp": 64, "damage": 13, "speed": 9, "credits": 26, "xp_skill": "Tactics & Defense",
+		"art": "grelok_boss", "rig": "brute", "move": 3, "attack_range": 1,
+	},
+	"zuno_caster": {
+		"name": "Grelok Hexer",
+		"hp": 48, "damage": 15, "speed": 12, "credits": 30, "xp_skill": "Electromancy",
+		"art": "grelok_boss", "rig": "caster", "move": 3, "attack_range": 3, "caster": true,
 	},
 	"arena_rookie": {
 		"name": "Arena Rookie",
 		"hp": 48, "damage": 10, "speed": 11, "credits": 0, "xp_skill": "Tactics & Defense",
-		"art": "sallet_skirmish",
+		"art": "sallet_skirmish", "rig": "npc", "move": 3, "attack_range": 1,
 	},
 	"arena_duelist": {
 		"name": "Sallet Duelist",
 		"hp": 72, "damage": 14, "speed": 12, "credits": 0, "xp_skill": "Arc-Blades",
-		"art": "sallet_skirmish",
+		"art": "sallet_skirmish", "rig": "npc", "move": 3, "attack_range": 1,
 	},
 	"arena_ace": {
 		"name": "Nightport Ace",
 		"hp": 96, "damage": 17, "speed": 13, "credits": 0, "xp_skill": "Electromancy",
-		"art": "night_spaceport",
+		"art": "night_spaceport", "rig": "npc", "move": 3, "attack_range": 3, "caster": true,
 	},
 	"grelok": {
 		"name": "Warlord Grelok",
 		"hp": 240, "damage": 18, "speed": 11, "credits": 400, "xp_skill": "Tactics & Defense",
-		"art": "grelok_boss", "boss": true,
+		"art": "grelok_boss", "boss": true, "rig": "grelok", "move": 3, "attack_range": 3, "caster": true,
 	},
 }
 
@@ -391,27 +401,33 @@ const ARENA_BOUTS := [
 	{"id": "arena_ace", "wager": 150, "label": "Ace Bout — 150 CR"},
 ]
 
-const FRONTIER_NODES := {
-	"landing_pad": {
-		"name": "Landing Pad",
-		"detail": "Imperial shuttle pad. Return to the station from here.",
-	},
-	"sandstone_bazaar": {
-		"name": "Sandstone Bazaar",
-		"detail": "Raider camps and a scrap buyer under sandstone awnings.",
-	},
-	"scrap_canyon": {
-		"name": "Scrap Canyon",
-		"detail": "Salvage and mining nodes among wrecked hulls.",
-	},
-	"relay_outpost": {
-		"name": "Relay Outpost",
-		"detail": "A captured Imperial relay held by Rogue Sentinels.",
-	},
-	"grelok_citadel": {
-		"name": "Grelok's Citadel",
-		"detail": "Warlord Grelok's fortress. Multi-phase boss fight.",
-	},
+const ZONE_TITLES := {
+	"station": "Imperial Space Station — Center Plaza",
+	"apartment": "Personal Apartment",
+	"frontier": "Arid Frontier — Outer-Rim Settlement",
+	"zuno": "Zuno Approach — Volcanic Stronghold",
+}
+
+const CANON_INTRO := "Rival Imperial factions have been forced to unite. A brute humanoid species from deep space beyond Imperium jurisdiction now raids helpless outer-rim worlds for supplies. Their warlord, Grelok, wields dark magic from a volcanic forward stronghold on Zuno."
+
+const NPCS := {
+	"trainer": {"name": "Skill Trainer Venn", "rig": "imperial", "zone": "station"},
+	"bank": {"name": "Bank Teller Sera", "rig": "imperial", "zone": "station"},
+	"commander": {"name": "Quest Commander Hale", "rig": "imperial", "zone": "station"},
+	"weapons": {"name": "Weapon Vendor", "rig": "vendor", "zone": "station"},
+	"armor": {"name": "Armor Vendor", "rig": "vendor", "zone": "station"},
+	"electromancy": {"name": "Electromancy Vendor", "rig": "vendor", "zone": "station"},
+	"supplies": {"name": "Supplies Vendor", "rig": "vendor", "zone": "station"},
+	"shuttle": {"name": "Shuttle Officer", "rig": "imperial", "zone": "station"},
+	"shipwright": {"name": "Shipwright", "rig": "vendor", "zone": "station"},
+	"hangar_clerk": {"name": "Hangar Clerk", "rig": "imperial", "zone": "station"},
+	"housing": {"name": "Housing Vendor", "rig": "vendor", "zone": "station"},
+	"apartment_door": {"name": "Apartment Door", "rig": "prop", "zone": "station"},
+	"arena": {"name": "Arena Master", "rig": "imperial", "zone": "station"},
+	"lounge": {"name": "Lounge Host", "rig": "vendor", "zone": "station"},
+	"buyer": {"name": "Bazaar Buyer", "rig": "vendor", "zone": "frontier"},
+	"settler": {"name": "Frontier Settler", "rig": "vendor", "zone": "frontier"},
+	"zuno_scout": {"name": "Imperial Scout", "rig": "imperial", "zone": "zuno"},
 }
 
 
