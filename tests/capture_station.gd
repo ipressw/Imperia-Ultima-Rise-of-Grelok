@@ -23,6 +23,8 @@ func _run() -> void:
 	roam.hud.hide_overlay()
 	roam.dialogue.hide_dialogue()
 	roam.debug_reveal_map()
+	roam.debug_warp(Vector2i(40, 61))
+	roam.debug_reveal_map()
 	await _settle()
 	await _shot("station_start_hangar.png")
 
@@ -32,17 +34,23 @@ func _run() -> void:
 	await _settle()
 	await _shot("station_market.png")
 
-	roam.debug_warp(Vector2i(47, 16))
+	roam.debug_warp(Vector2i(47, 14))
 	roam.debug_reveal_map()
 	roam.dialogue.hide_dialogue()
 	await _settle()
 	await _shot("station_chapel.png")
 
-	roam.debug_warp(Vector2i(67, 40))
+	roam.debug_warp(Vector2i(47, 36))
 	roam.debug_reveal_map()
 	roam.dialogue.hide_dialogue()
 	await _settle()
-	await _shot("station_alley.png")
+	await _shot("station_lane.png")
+
+	roam.debug_warp(Vector2i(90, 23))
+	roam.debug_reveal_map()
+	roam.dialogue.hide_dialogue()
+	await _settle()
+	await _shot("station_viewport_plaza.png")
 
 	roam.debug_warp(Vector2i(6, 23))
 	roam.debug_reveal_map()

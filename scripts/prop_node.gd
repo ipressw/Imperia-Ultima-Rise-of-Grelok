@@ -41,6 +41,12 @@ func setup(p_kind: String, ship: bool = false) -> void:
 		target_h = 132.0
 	elif kind == "imperial_statue":
 		target_h = 168.0
+	elif kind == "atmosphere_scrubber" or kind == "coolant_pipes":
+		target_h = 118.0
+	elif kind == "docking_clamp":
+		target_h = 118.0
+	elif kind == "air_vent":
+		target_h = 52.0
 	var frames_path := GameData.spriteframes_path(kind)
 	if frames_path != "" and ResourceLoader.exists(frames_path):
 		anim = AnimatedSprite2D.new()
@@ -126,7 +132,7 @@ func _configure() -> void:
 			glow.texture = load(GameData.vfx_path("light_glow_cyan"))
 			glow.modulate = Color(0.4, 0.85, 1.0, 0.4)
 			_embers(Color(0.45, 0.9, 1.0, 0.9), 8)
-		"steam_grate":
+		"steam_grate", "air_vent", "atmosphere_scrubber":
 			_steam()
 		"brass_orrery":
 			glow.modulate = Color(1.0, 0.85, 0.4, 0.22)

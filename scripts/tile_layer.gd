@@ -241,9 +241,12 @@ func _make_wall_front(tile: Vector2i, kind: String, faces_south: bool) -> Node2D
 	front.texture = _tex(_wall_front_path(kind))
 	front.centered = false
 	front.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var front_h := float(Grid.TILE) * 1.5
+	if game_map.zone_id == "station" and (tile.x <= 2 or tile.y <= 2 or tile.x >= game_map.width - 3 or tile.y >= game_map.height - 3):
+		front_h = float(Grid.TILE) * 2.35
 	if front.texture:
-		front.scale = Vector2(float(Grid.TILE) / float(front.texture.get_width()), float(Grid.TILE) * 1.5 / float(front.texture.get_height()))
-	front.position = Vector2(-Grid.TILE * 0.5, -Grid.TILE * 1.5 if faces_south else -Grid.TILE * 0.35)
+		front.scale = Vector2(float(Grid.TILE) / float(front.texture.get_width()), front_h / float(front.texture.get_height()))
+	front.position = Vector2(-Grid.TILE * 0.5, -front_h if faces_south else -Grid.TILE * 0.35)
 	holder.add_child(front)
 	holder.set_meta("front_sprite", front)
 	return holder
@@ -355,15 +358,16 @@ func _decal_for(tile: Vector2i, kind: String) -> String:
 	if kind == "station_deck" or kind == "interior_floor":
 		if game_map.building_tiles.has(tile):
 			return ""
-		var cluster := _station_cluster(tile)
-		var near_edge := _near_wall(tile) or _beside_station_building(tile)
-		if cluster < (0.70 if near_edge else 0.90):
-			return ""
-		var pick := absi(tile.x * 17 + tile.y * 29 + int(cluster * 40.0)) % 8
-		var station_decals := ["station_grate", "station_oil_stain", "station_cable", "station_debris", "station_grime", "station_scuff", "station_oil_stain", "station_coolant"]
-		if pick == 7 and cluster < 0.94:
-			return "station_grime"
-		return station_decals[pick]
+		# Open streets and plazas stay clean. Grates and stains only belong beside walls, ducts, or maintenance alleys.
+		var zone := str(game_map.floor_zone.get(tile, ""))
+		var pick := absi(tile.x * 17 + tile.y * 29) % 7
+		if zone == "alley" and _near_wall(tile) and pick == 0:
+			return "station_grate" if (tile.x + tile.y) % 2 == 0 else "station_cable"
+		if zone == "hangar" and _near_wall(tile) and pick == 0:
+			return "station_oil_stain" if (tile.x + tile.y) % 2 == 0 else "station_grate"
+		if _beside_station_system(tile) and pick <= 1:
+			return "station_coolant" if pick == 0 else "station_grate"
+		return ""
 	if roll != 0:
 		return ""
 	match kind:
@@ -389,9 +393,13 @@ func _station_cluster(tile: Vector2i) -> float:
 	return clampf(0.5 + 0.35 * n + 0.25 * m, 0.0, 1.0)
 
 
-func _beside_station_building(tile: Vector2i) -> bool:
-	for offset in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		if game_map.building_tiles.has(tile + offset):
+func _beside_station_system(tile: Vector2i) -> bool:
+	for prop in game_map.props:
+		var kind := str(prop.get("kind", ""))
+		if kind != "atmosphere_scrubber" and kind != "coolant_pipes" and kind != "air_vent" and kind != "industrial_tank":
+			continue
+		var other: Vector2i = prop.get("tile", Vector2i(-99, -99))
+		if absi(other.x - tile.x) + absi(other.y - tile.y) == 1:
 			return true
 	return false
 

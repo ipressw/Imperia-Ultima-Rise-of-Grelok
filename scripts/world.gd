@@ -4,6 +4,8 @@ var game_map: GameMap
 var tiles: TileLayer
 var actors_layer: Node2D
 var fx_layer: Node2D
+var ceiling_layer: Node2D
+var ceiling_sprites: Array = []
 var camera: Camera2D
 var hud: GameHUD
 var dialogue: DialogueOverlay
@@ -48,13 +50,15 @@ func _ready() -> void:
 
 
 func _build_world() -> void:
-	RenderingServer.set_default_clear_color(Color("06070a"))
+	RenderingServer.set_default_clear_color(Color("14181e") if game_map.zone_id == "station" else Color("06070a"))
 	var ambient := CanvasModulate.new()
 	if game_map.zone_id == "station":
-		ambient.color = Color(0.92, 0.88, 0.82)
+		ambient.color = Color(0.42, 0.46, 0.52)
 	else:
 		ambient.color = Color(0.58, 0.54, 0.50)
 	add_child(ambient)
+	if game_map.zone_id == "station":
+		_spawn_hull_backdrop()
 	tiles = TileLayer.new()
 	tiles.z_index = -10
 	add_child(tiles)
@@ -68,6 +72,7 @@ func _build_world() -> void:
 	for front in tiles.wall_fronts:
 		actors_layer.add_child(front)
 	_spawn_buildings()
+	_spawn_ceiling()
 	_spawn_map_lights()
 	camera = Camera2D.new()
 	camera.zoom = Vector2(1.0, 1.0)
@@ -198,6 +203,71 @@ func _spawn_contents() -> void:
 	blocked.clear()
 
 
+func _spawn_hull_backdrop() -> void:
+	var hull := Sprite2D.new()
+	hull.texture = load("res://assets/environments/station/walls/station_wall_top.png")
+	hull.centered = false
+	hull.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	hull.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	hull.region_enabled = true
+	var pad := float(Grid.TILE) * 6.0
+	var map_w := float(game_map.width * Grid.TILE)
+	var map_h := float(game_map.height * Grid.TILE)
+	hull.region_rect = Rect2(0, 0, map_w + pad * 2.0, map_h + pad * 2.0)
+	hull.position = Vector2(-pad, -pad)
+	hull.modulate = Color(0.28, 0.31, 0.36, 1)
+	hull.z_index = -40
+	add_child(hull)
+
+
+func _spawn_ceiling() -> void:
+	ceiling_sprites.clear()
+	if ceiling_layer != null and is_instance_valid(ceiling_layer):
+		ceiling_layer.queue_free()
+	ceiling_layer = Node2D.new()
+	ceiling_layer.z_index = 8
+	ceiling_layer.z_as_relative = false
+	add_child(ceiling_layer)
+	if game_map.zone_id != "station":
+		return
+	for item in game_map.ceiling:
+		var kind := str(item.get("kind", ""))
+		var path := GameData.sprite_path(kind)
+		var tex: Texture2D = load(path)
+		if tex == null:
+			continue
+		var sprite := Sprite2D.new()
+		sprite.texture = tex
+		sprite.centered = true
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var tile: Vector2i = item.get("tile", Vector2i.ZERO)
+		sprite.position = Grid.tile_to_world(tile) + Vector2(0, -28)
+		var span := float(item.get("span", 6.0)) * float(Grid.TILE)
+		var scale := span / maxf(float(tex.get_width()), 1.0)
+		sprite.scale = Vector2(scale, scale)
+		sprite.modulate = Color(1, 1, 1, 0.78)
+		ceiling_layer.add_child(sprite)
+		ceiling_sprites.append(sprite)
+
+
+func _fade_ceiling() -> void:
+	if ceiling_sprites.is_empty() or player_actor == null:
+		return
+	for sprite in ceiling_sprites:
+		if sprite == null or not is_instance_valid(sprite):
+			continue
+		var alpha := 0.72
+		if not overview_mode:
+			var dist: float = sprite.position.distance_to(player_actor.position)
+			if dist < 120.0:
+				alpha = 0.08
+			elif dist < 210.0:
+				alpha = 0.26
+			else:
+				alpha = 0.70
+		sprite.modulate.a = alpha
+
+
 func _spawn_buildings() -> void:
 	buildings.clear()
 	for data in game_map.buildings:
@@ -324,6 +394,7 @@ func _process(_delta: float) -> void:
 		camera.position = player_actor.position
 	_update_floaters(_delta)
 	_wander_ambient(_delta)
+	_fade_ceiling()
 	if tiles:
 		var mouse_tile := Grid.world_to_tile(get_global_mouse_position())
 		tiles.set_hover(mouse_tile, _hover_kind(mouse_tile))

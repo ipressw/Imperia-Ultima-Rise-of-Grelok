@@ -29,6 +29,7 @@ var plaza_mark: Vector2i = Vector2i(-1, -1)
 var floor_zone: Dictionary = {}
 var street_tiles: Dictionary = {}
 var landing_pad: Dictionary = {}
+var ceiling: Array = []
 
 
 func build(p_zone: String) -> void:
@@ -54,6 +55,7 @@ func build(p_zone: String) -> void:
 	floor_zone.clear()
 	street_tiles.clear()
 	landing_pad.clear()
+	ceiling.clear()
 	match p_zone:
 		"apartment":
 			_build_apartment()
@@ -208,11 +210,11 @@ func _build_station() -> void:
 	# Landmarks and shops face the streets. Their lots stay reserved while hab rows pack in.
 	_stamp_building("chapel", "res://assets/environments/station/buildings/chapel_spire.png", "res://assets/environments/station/buildings/chapel_cutaway.png", Vector2i(41, 3), Vector2i(12, 11), Vector2i(47, 13), true, 1.05, 380.0)
 	_stamp_building("bank", "res://assets/environments/station/buildings/bank_vault.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(74, 3), Vector2i(10, 9), Vector2i(79, 11), true, 1.04, 350.0)
-	_stamp_building("weapons_shop", "res://assets/environments/station/buildings/hab_rust.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(3, 20), Vector2i(8, 7), Vector2i(7, 26), true, 1.08)
-	_stamp_building("armor_shop", "res://assets/environments/station/buildings/hab_slate.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(3, 28), Vector2i(8, 6), Vector2i(7, 33), true, 1.08)
-	_stamp_building("electro_shop", "res://assets/environments/station/buildings/hab_bronze.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(3, 39), Vector2i(8, 6), Vector2i(7, 44), true, 1.08)
-	_stamp_building("supply_shop", "res://assets/environments/station/buildings/hab_rust.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(15, 39), Vector2i(8, 6), Vector2i(19, 44), true, 1.08)
-	_stamp_building("lounge", "res://assets/environments/station/buildings/hab_slate.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(70, 39), Vector2i(9, 6), Vector2i(74, 44), true, 1.06)
+	_stamp_building("weapons_shop", "res://assets/environments/station/buildings/shopfront_prefab.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(3, 20), Vector2i(8, 7), Vector2i(7, 26), true, 1.08)
+	_stamp_building("armor_shop", "res://assets/environments/station/buildings/shopfront_prefab.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(3, 28), Vector2i(8, 6), Vector2i(7, 33), true, 1.08)
+	_stamp_building("electro_shop", "res://assets/environments/station/buildings/shopfront_prefab.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(3, 39), Vector2i(8, 6), Vector2i(7, 44), true, 1.08)
+	_stamp_building("supply_shop", "res://assets/environments/station/buildings/shopfront_prefab.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(15, 39), Vector2i(8, 6), Vector2i(19, 44), true, 1.08)
+	_stamp_building("lounge", "res://assets/environments/station/buildings/shopfront_prefab.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(70, 39), Vector2i(9, 6), Vector2i(74, 44), true, 1.06)
 	_stamp_building("apartment", "res://assets/environments/station/buildings/hab_bronze.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(82, 33), Vector2i(9, 10), Vector2i(86, 42), true, 1.04)
 	_pack_street_rows()
 	_fill_leftover_lots()
@@ -246,24 +248,24 @@ func _build_station() -> void:
 		"id": "hangar_shed_south",
 		"sprite": "res://assets/environments/station/buildings/hangar_shed.png",
 		"cutaway": "",
-		"origin": Vector2i(20, 66),
-		"size": Vector2i(12, 3),
+		"origin": Vector2i(8, 66),
+		"size": Vector2i(10, 3),
 		"width_scale": 1.08,
 		"max_height": 200.0,
 		"open": true,
 	})
-	_block_building_footprint("hangar_shed_south", Vector2i(20, 66), Vector2i(12, 3))
+	_block_building_footprint("hangar_shed_south", Vector2i(8, 66), Vector2i(10, 3))
 	buildings.append({
 		"id": "hangar_shed_south_east",
 		"sprite": "res://assets/environments/station/buildings/hangar_shed.png",
 		"cutaway": "",
-		"origin": Vector2i(62, 66),
-		"size": Vector2i(12, 3),
+		"origin": Vector2i(78, 66),
+		"size": Vector2i(10, 3),
 		"width_scale": 1.08,
 		"max_height": 200.0,
 		"open": true,
 	})
-	_block_building_footprint("hangar_shed_south_east", Vector2i(62, 66), Vector2i(12, 3))
+	_block_building_footprint("hangar_shed_south_east", Vector2i(78, 66), Vector2i(10, 3))
 	buildings.append({
 		"id": "hangar_shed_west_mid",
 		"sprite": "res://assets/environments/station/buildings/hangar_shed.png",
@@ -287,15 +289,16 @@ func _build_station() -> void:
 	})
 	_block_building_footprint("hangar_shed_east_mid", Vector2i(80, 57), Vector2i(9, 3))
 	# Extra sheds and parked hulls close the empty bay so the overview reads as a working dock.
-	_stamp_hangar_shed("hangar_shed_south_mid", Vector2i(34, 66), Vector2i(8, 3))
-	_stamp_hangar_shed("hangar_shed_east_south", Vector2i(78, 66), Vector2i(10, 3))
 	_stamp_hangar_shed("hangar_shed_west_north", Vector2i(8, 57), Vector2i(8, 3))
+	_stamp_facade("hangar_blast_door", "res://assets/environments/station/props/hangar_blast_door.png", Vector2i(40, 69), Vector2i(16, 1), 0.92, 340.0)
+	_stamp_facade("hangar_viewport", "res://assets/environments/station/props/hull_viewport.png", Vector2i(2, 60), Vector2i(1, 5), 6.2, 220.0)
+	_stamp_facade("plaza_viewport", "res://assets/environments/station/props/hull_viewport.png", Vector2i(93, 20), Vector2i(1, 7), 8.2, 280.0)
 	# Both sit on the north hangar lip, and spawn is just south of the ramp, so the beam and hull fit the first screen.
 	_stamp_gantry(Vector2i(22, 54), Vector2i(21, 5))
 	_stamp_hull("docked_shuttle", "res://assets/environments/station/props/docked_shuttle.png", Vector2i(28, 54), Vector2i(12, 5), 1.08, 275.0)
 	_mark_landing_pad(Vector2i(21, 54), Vector2i(23, 6))
 	plaza_mark = Vector2i(23, 26)
-	spawn = Vector2i(34, 60)
+	spawn = Vector2i(36, 63)
 	_npc("hangar_clerk", Vector2i(38, 62))
 	_npc("shuttle", Vector2i(31, 61))
 	_npc("shipwright", Vector2i(41, 62))
@@ -315,6 +318,8 @@ func _build_station() -> void:
 	_place_hangar_dressing()
 	_place_street_lights()
 	_place_ambient_life()
+	_place_station_systems()
+	_place_ceiling()
 	_prop("control_console", Vector2i(44, 8), true)
 	_prop("gothic_shrine", Vector2i(50, 8), true)
 	_prop("vault_door", Vector2i(81, 8), true)
@@ -345,8 +350,8 @@ func _build_station() -> void:
 	_ship("cargo_hauler", Vector2i(64, 64))
 	_ship("salvage_tug", Vector2i(74, 58))
 	_ship("cargo_hauler", Vector2i(58, 60))
-	_container("plaza_locker", Vector2i(29, 30), ["bandage", "scrap_metal", "heavy_arc_hammer"])
-	_container("market_crate", Vector2i(18, 22), ["painkillers", "crossbow", "frontier_boarding_axe"])
+	_container("plaza_locker", Vector2i(27, 28), ["bandage", "scrap_metal", "heavy_arc_hammer"])
+	_container("market_crate", Vector2i(19, 22), ["painkillers", "crossbow", "frontier_boarding_axe"])
 	portals[Vector2i(86, 42)] = {"zone": "apartment", "spawn": Vector2i(8, 16), "need_apartment": true}
 
 
@@ -363,6 +368,9 @@ func _mark_station_streets() -> void:
 	_reserve_rect(32, 17, 34, 47, "alley")
 	_reserve_rect(66, 17, 68, 47, "alley")
 	_reserve_rect(18, 20, 29, 31, "plaza")
+	_reserve_rect(84, 18, 92, 28, "plaza")
+	# Keep the south lip of the viewport plaza open so the hull window stays visible.
+	_reserve_rect(85, 29, 92, 32, "plaza")
 	_reserve_rect(40, 14, 53, 18, "street")
 	_reserve_rect(74, 12, 84, 13, "street")
 	for front in [Vector2i(7, 27), Vector2i(7, 34), Vector2i(19, 45), Vector2i(74, 45), Vector2i(79, 12), Vector2i(47, 14), Vector2i(86, 43), Vector2i(42, 18), Vector2i(6, 23), Vector2i(6, 30), Vector2i(6, 41), Vector2i(18, 41), Vector2i(78, 7), Vector2i(74, 41), Vector2i(84, 44)]:
@@ -415,7 +423,7 @@ func _pack_street_rows() -> void:
 					for w in widths:
 						if _lot_free(x, y, w, depth):
 							var scale := 1.34 if pass_i == 0 else 1.28
-							_stamp_building("hab_%d" % n, sprites[n % 3], "", Vector2i(x, y), Vector2i(w, depth), Vector2i(-1, -1), false, scale)
+							_stamp_building("hab_%d" % n, _hab_sprite(n, Vector2i(x, y)), "", Vector2i(x, y), Vector2i(w, depth), Vector2i(-1, -1), false, scale)
 							n += 1
 							placed = true
 							break
@@ -437,7 +445,7 @@ func _fill_leftover_lots() -> void:
 				var placed := false
 				for w in [3, 2]:
 					if _lot_free(x, y, w, depth):
-						_stamp_building("fill_%d" % n, sprites[n % 3], "", Vector2i(x, y), Vector2i(w, depth), Vector2i(-1, -1), false, 1.22)
+						_stamp_building("fill_%d" % n, _hab_sprite(n, Vector2i(x, y)), "", Vector2i(x, y), Vector2i(w, depth), Vector2i(-1, -1), false, 1.22)
 						n += 1
 						placed = true
 						break
@@ -522,59 +530,32 @@ func _stamp_hull(id: String, sprite: String, origin: Vector2i, size: Vector2i, w
 
 
 func _place_market() -> void:
-	# Twelve stalls ring the statue. Goods spill in front and stay walkable so the square stays open.
+	# A stall exists only where a vendor stands to trade. The square itself stays open.
 	var stalls := [
-		["kiosk_crimson", Vector2i(19, 21)],
-		["market_stall", Vector2i(22, 21)],
-		["kiosk_amber", Vector2i(25, 21)],
-		["kiosk_green", Vector2i(28, 21)],
-		["kiosk_cyan", Vector2i(19, 24)],
-		["market_stall", Vector2i(19, 27)],
-		["kiosk_amber", Vector2i(28, 24)],
-		["kiosk_crimson", Vector2i(28, 27)],
-		["market_stall", Vector2i(20, 30)],
-		["kiosk_cyan", Vector2i(23, 30)],
-		["kiosk_green", Vector2i(26, 30)],
-		["market_stall", Vector2i(28, 30)],
+		["kiosk_crimson", Vector2i(20, 22)],
+		["kiosk_amber", Vector2i(26, 22)],
+		["kiosk_cyan", Vector2i(20, 28)],
+		["kiosk_green", Vector2i(26, 28)],
 	]
 	for stall in stalls:
 		_prop(str(stall[0]), stall[1], true)
 	_prop("imperial_statue", Vector2i(23, 26), true)
 	_light(Vector2i(23, 26), Color(0.45, 0.82, 1.0), 5.6)
+	# Goods sit beside the stall that owns them.
 	var goods := [
-		["barrel_pallet", Vector2i(20, 22)],
 		["iron_crate", Vector2i(21, 22)],
-		["crate_stack", Vector2i(24, 22)],
-		["fuel_crate", Vector2i(26, 22)],
-		["potion_shelf", Vector2i(27, 22)],
-		["barrel_pallet", Vector2i(20, 25)],
-		["iron_crate", Vector2i(20, 26)],
-		["crate_stack", Vector2i(27, 25)],
-		["fuel_crate", Vector2i(27, 26)],
-		["potion_shelf", Vector2i(21, 29)],
-		["barrel_pallet", Vector2i(22, 29)],
-		["iron_crate", Vector2i(24, 29)],
-		["crate_stack", Vector2i(25, 29)],
-		["fuel_crate", Vector2i(27, 29)],
-		["barrel_pallet", Vector2i(18, 22)],
-		["crate_stack", Vector2i(29, 22)],
-		["iron_crate", Vector2i(21, 24)],
-		["barrel_pallet", Vector2i(26, 24)],
-		["crate_stack", Vector2i(21, 28)],
-		["fuel_crate", Vector2i(26, 28)],
-		["potion_shelf", Vector2i(24, 23)],
+		["barrel_pallet", Vector2i(25, 22)],
+		["iron_crate", Vector2i(21, 28)],
+		["barrel_pallet", Vector2i(25, 28)],
 	]
 	for item in goods:
 		var tile: Vector2i = item[1]
 		if is_walkable(tile):
 			_prop(str(item[0]), tile, false)
-	for banner in [Vector2i(18, 23), Vector2i(29, 23), Vector2i(18, 28), Vector2i(29, 28), Vector2i(21, 20), Vector2i(26, 20), Vector2i(18, 31), Vector2i(29, 31)]:
-		if is_walkable(banner):
-			_prop("imperial_banner", banner, false)
-	_prop("holo_sign", Vector2i(23, 20), false)
-	_light(Vector2i(23, 20), Color(0.4, 0.9, 1.0), 4.6)
-	_light(Vector2i(20, 26), Color(1.0, 0.7, 0.32), 4.2)
-	_light(Vector2i(27, 26), Color(1.0, 0.7, 0.32), 4.2)
+	_light(Vector2i(20, 23), Color(1.0, 0.7, 0.32), 3.8)
+	_light(Vector2i(26, 23), Color(1.0, 0.7, 0.32), 3.8)
+	_light(Vector2i(20, 27), Color(1.0, 0.7, 0.32), 3.8)
+	_light(Vector2i(26, 27), Color(1.0, 0.7, 0.32), 3.8)
 
 
 func _place_hangar_dressing() -> void:
@@ -616,12 +597,8 @@ func _place_hangar_dressing() -> void:
 		["crate_stack", Vector2i(80, 62), true, false],
 		["cargo_loader", Vector2i(77, 63), true, true],
 		["fuel_crate", Vector2i(81, 61), true, true],
-		["crate_stack", Vector2i(24, 67), true, false],
-		["barrel_pallet", Vector2i(25, 67), true, true],
-		["iron_crate", Vector2i(26, 67), true, false],
-		["crate_stack", Vector2i(68, 67), true, true],
-		["barrel_pallet", Vector2i(69, 67), true, false],
-		["cargo_loader", Vector2i(70, 65), true, false],
+		["crate_stack", Vector2i(26, 66), true, false],
+		["barrel_pallet", Vector2i(28, 66), true, true],
 	]
 	for item in vignettes:
 		var tile: Vector2i = item[1]
@@ -629,12 +606,12 @@ func _place_hangar_dressing() -> void:
 			continue
 		if is_walkable(tile):
 			_prop(str(item[0]), tile, bool(item[2]), bool(item[3]))
-	for x in range(19, 24):
-		var fuel_tile := Vector2i(x, 59)
-		if is_walkable(fuel_tile):
-			_prop("station_sparking_conduit", fuel_tile, false)
+	if is_walkable(Vector2i(19, 59)):
+		_prop("station_sparking_conduit", Vector2i(19, 59), false)
 	_prop("steam_grate", Vector2i(41, 63), false)
 	_prop("station_sparking_conduit", Vector2i(40, 63), false)
+	_prop("docking_clamp", Vector2i(23, 59), false)
+	_prop("docking_clamp", Vector2i(41, 59), false, true)
 	_light(Vector2i(34, 57), Color(1.0, 0.72, 0.34), 6.2)
 	_light(Vector2i(30, 55), Color(1.0, 0.78, 0.4), 5.6)
 	_light(Vector2i(20, 60), Color(1.0, 0.66, 0.3), 5.2)
@@ -643,22 +620,8 @@ func _place_hangar_dressing() -> void:
 
 
 func _place_street_lights() -> void:
-	# Lamps sit on street edges, about every five tiles, so the lanes keep dusk between warm pools.
-	for y in range(4, 68):
-		for x in range(4, 92):
-			var tile := Vector2i(x, y)
-			if not is_walkable(tile):
-				continue
-			var zone := str(floor_zone.get(tile, ""))
-			if zone != "street" and zone != "alley" and zone != "poor":
-				continue
-			if x % 5 != 0 or y % 5 != 2:
-				continue
-			if not _beside_building(tile):
-				continue
-			_prop("sodium_lamp", tile, false)
-			_light(tile, Color(1.0, 0.68, 0.28), 4.4)
-	for lamp_tile in [Vector2i(20, 58), Vector2i(42, 58), Vector2i(48, 62), Vector2i(74, 58), Vector2i(84, 64), Vector2i(20, 26), Vector2i(29, 26), Vector2i(33, 15), Vector2i(67, 28), Vector2i(13, 40)]:
+	# Lamps stay on landmarks and building doors. Open lanes are lit by the ceiling strips.
+	for lamp_tile in [Vector2i(43, 54), Vector2i(52, 54), Vector2i(43, 15), Vector2i(51, 15), Vector2i(91, 19), Vector2i(91, 27)]:
 		if is_walkable(lamp_tile):
 			_prop("sodium_lamp", lamp_tile, false)
 			_light(lamp_tile, Color(1.0, 0.7, 0.3), 4.6)
@@ -668,21 +631,91 @@ func _place_street_lights() -> void:
 			_prop("holo_sign", door, false)
 			_light(door, Color(1.0, 0.74, 0.36), 4.2)
 			_light(door, Color(0.38, 0.86, 1.0), 3.6)
-	for brazier in [Vector2i(43, 15), Vector2i(51, 15), Vector2i(43, 18), Vector2i(51, 18)]:
-		if is_walkable(brazier):
-			_prop("forge_brazier", brazier, false)
-			_light(brazier, Color(1.0, 0.48, 0.18), 4.8)
-	_prop("station_wall_sconce", Vector2i(43, 6), false)
-	_prop("station_wall_sconce", Vector2i(51, 6), false)
+	for sconce in [Vector2i(42, 14), Vector2i(52, 14), Vector2i(43, 6), Vector2i(51, 6)]:
+		_prop("station_wall_sconce", sconce, false)
+		_light(sconce, Color(1.0, 0.68, 0.32), 4.4)
 	_light(Vector2i(47, 8), Color(1.0, 0.68, 0.32), 5.2)
 	_light(Vector2i(78, 7), Color(0.42, 0.84, 1.0), 4.4)
 
 
-func _beside_building(tile: Vector2i) -> bool:
-	for offset in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		if building_tiles.has(tile + offset):
-			return true
-	return false
+func _hab_sprite(n: int, origin: Vector2i) -> String:
+	if origin.x <= 20 and origin.y >= 38 and origin.y <= 47:
+		return "res://assets/environments/station/buildings/container_hab.png"
+	var sprites: Array[String] = [
+		"res://assets/environments/station/buildings/hab_rust.png",
+		"res://assets/environments/station/buildings/hab_slate.png",
+		"res://assets/environments/station/buildings/hab_bronze.png",
+	]
+	return sprites[n % 3]
+
+
+func _stamp_facade(id: String, sprite: String, origin: Vector2i, size: Vector2i, width_scale: float, max_height: float) -> void:
+	buildings.append({
+		"id": id,
+		"sprite": sprite,
+		"cutaway": "",
+		"origin": origin,
+		"size": size,
+		"width_scale": width_scale,
+		"max_height": max_height,
+		"open": true,
+	})
+
+
+func _ceiling(kind: String, tile: Vector2i, span: float) -> void:
+	ceiling.append({"kind": kind, "tile": tile, "span": span})
+
+
+func _place_ceiling() -> void:
+	# Overhead structure spans the lanes. These are drawn above the street and fade near the player.
+	for x in range(8, 90, 10):
+		_ceiling("ceiling_girder", Vector2i(x, 35), 8.0)
+		_ceiling("ceiling_girder", Vector2i(x, 50), 8.0)
+		_ceiling("ceiling_light_strip", Vector2i(x + 4, 35), 5.0)
+		_ceiling("ceiling_light_strip", Vector2i(x + 4, 50), 5.0)
+		if x < 36 or x > 56:
+			_ceiling("ceiling_pipes", Vector2i(x + 2, 15), 7.0)
+	for y in range(8, 50, 12):
+		_ceiling("ceiling_girder", Vector2i(47, y), 5.0)
+		_ceiling("ceiling_catwalk", Vector2i(33, y + 4), 6.0)
+	_ceiling("ceiling_catwalk", Vector2i(23, 24), 8.0)
+	_ceiling("ceiling_light_strip", Vector2i(23, 22), 6.0)
+	_ceiling("ceiling_light_strip", Vector2i(88, 22), 6.0)
+	_ceiling("hangar_crane", Vector2i(34, 57), 12.0)
+	_ceiling("ceiling_girder", Vector2i(34, 62), 10.0)
+	_ceiling("ceiling_light_strip", Vector2i(36, 60), 7.0)
+	_ceiling("ceiling_pipes", Vector2i(60, 58), 8.0)
+
+
+func _place_station_systems() -> void:
+	# Scrubbers, vents, and coolant sit on hull walls, ducts, and maintenance alleys.
+	var systems := [
+		["atmosphere_scrubber", Vector2i(7, 64), true],
+		["atmosphere_scrubber", Vector2i(91, 67), true],
+		["atmosphere_scrubber", Vector2i(91, 19), true],
+		["atmosphere_scrubber", Vector2i(13, 18), true],
+		["coolant_pipes", Vector2i(7, 56), true],
+		["coolant_pipes", Vector2i(91, 27), true],
+		["coolant_pipes", Vector2i(33, 18), true],
+		["coolant_pipes", Vector2i(67, 42), true],
+		["air_vent", Vector2i(9, 64), false],
+		["air_vent", Vector2i(92, 66), false],
+		["air_vent", Vector2i(92, 20), false],
+		["air_vent", Vector2i(13, 20), false],
+		["air_vent", Vector2i(34, 18), false],
+		["air_vent", Vector2i(67, 40), false],
+	]
+	for item in systems:
+		var tile: Vector2i = item[1]
+		if tile == spawn:
+			continue
+		if is_walkable(tile):
+			_prop(str(item[0]), tile, bool(item[2]))
+	_light(Vector2i(47, 68), Color(0.35, 0.7, 1.0), 6.4)
+	_light(Vector2i(90, 23), Color(0.4, 0.72, 1.0), 5.2)
+	for banner in [Vector2i(43, 14), Vector2i(51, 14)]:
+		if is_walkable(banner):
+			_prop("imperial_banner", banner, false)
 
 
 func _place_ambient_life() -> void:
@@ -691,9 +724,9 @@ func _place_ambient_life() -> void:
 		["Market shopper", "field_medic", Vector2i(25, 23), true],
 		["Market shopper", "arena_rookie", Vector2i(22, 27), true],
 		["Market shopper", "blind_scribe", Vector2i(26, 27), true],
-		["Stall vendor", "scrap_tinkerer", Vector2i(20, 21), false],
-		["Stall vendor", "tavern_keeper", Vector2i(27, 21), false],
-		["Stall vendor", "alien_mystic", Vector2i(20, 30), false],
+		["Stall vendor", "scrap_tinkerer", Vector2i(20, 23), false],
+		["Stall vendor", "tavern_keeper", Vector2i(26, 23), false],
+		["Stall vendor", "alien_mystic", Vector2i(20, 27), false],
 		["Dockhand", "engineer_datapad", Vector2i(30, 62), false],
 		["Dockhand", "shipwright_wrench", Vector2i(36, 62), false],
 		["Dockhand", "scrap_tinkerer", Vector2i(21, 62), false],
@@ -721,7 +754,7 @@ func _place_ambient_life() -> void:
 		["Hangar servitor", "engineer_datapad", Vector2i(48, 60), false],
 		["Market shopper", "sallet_duelist", Vector2i(24, 24), true],
 		["Market shopper", "nightport_ace", Vector2i(22, 28), true],
-		["Stall vendor", "tavern_keeper", Vector2i(26, 21), false],
+		["Stall vendor", "tavern_keeper", Vector2i(26, 27), false],
 	]
 	var i := 0
 	for folk_row in folk:
