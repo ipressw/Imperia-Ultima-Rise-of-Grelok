@@ -22,7 +22,7 @@ func _ready() -> void:
 	col.add_child(UIKit.label("IMPERIAL SPACE COMMAND", 12, UIKit.COBALT, HORIZONTAL_ALIGNMENT_CENTER))
 	col.add_child(UIKit.label("IMPERIA ULTIMA", 32, UIKit.AMBER, HORIZONTAL_ALIGNMENT_CENTER))
 	col.add_child(UIKit.label("RISE OF GRELOK", 20, UIKit.COBALT, HORIZONTAL_ALIGNMENT_CENTER))
-	col.add_child(UIKit.label("Tile-by-tile frontier  ·  same-grid combat  ·  Ultima skills", 12, UIKit.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	col.add_child(UIKit.label("Tile-by-tile frontier  ·  same-grid combat  ·  Stoneshard progression", 12, UIKit.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 	col.add_child(UIKit.label(GameData.CANON_INTRO, 12, UIKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER))
 	var new_btn := UIKit.wide_button("New Campaign", 36)
 	new_btn.pressed.connect(_on_new)

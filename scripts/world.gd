@@ -40,9 +40,7 @@ func _ready() -> void:
 	GameState.discover_zone(game_map.zone_id)
 	if not GameState.intro_seen and game_map.zone_id == "station":
 		GameState.intro_seen = true
-		_set_status(GameData.CANON_INTRO)
-	else:
-		_set_status("%s. Click a tile to path, bump a foe to strike, talk with E / F." % GameData.ZONE_TITLES.get(game_map.zone_id, game_map.zone_id))
+	_set_status("%s. Click a tile to path, bump a foe to strike, talk with E / F." % GameData.ZONE_TITLES.get(game_map.zone_id, game_map.zone_id))
 	SaveManager.autosave()
 
 
@@ -224,6 +222,13 @@ func _process(_delta: float) -> void:
 	_refresh_threat()
 	if turn_label:
 		turn_label.text = "%s  ·  Turn %d" % [GameData.ZONE_TITLES.get(game_map.zone_id, game_map.zone_id), GameState.world_turn]
+	var covered := hud != null and hud.overlay != null and hud.overlay.visible
+	if status_label:
+		status_label.visible = not covered
+	if threat_label:
+		threat_label.visible = not covered
+	if turn_label:
+		turn_label.visible = not covered
 
 
 func _unhandled_input(event: InputEvent) -> void:

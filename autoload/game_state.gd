@@ -193,6 +193,7 @@ func new_campaign(p_name: String, origin: Variant = "imperial_knight") -> void:
 		add_item(str(item_id), false)
 	_auto_equip_from_inventory()
 	_sync_legacy_equipment()
+	rebuild_placements()
 	_fill_belt()
 	recalc_vitals(true)
 	push_log("Welcome to the Imperial Space Station, %s. %s" % [spacer_name, GameData.CANON_INTRO])
@@ -866,6 +867,7 @@ func equip_item(item_id: String) -> String:
 		else:
 			loadout_ii[slot] = item_id
 	_sync_legacy_equipment()
+	rebuild_placements()
 	recalc_vitals(false)
 	changed.emit()
 	return "Equipped %s." % GameData.item_name(item_id)
@@ -882,6 +884,7 @@ func unequip_slot(slot: String) -> String:
 		else:
 			loadout_ii[slot] = ""
 	_sync_legacy_equipment()
+	rebuild_placements()
 	recalc_vitals(false)
 	changed.emit()
 	return "Unequipped %s." % GameData.item_name(item_id)
@@ -1396,13 +1399,95 @@ func _fill_belt() -> void:
 			slot += 1
 
 
+func bag_counts() -> Dictionary:
+	var counts: Dictionary = {}
+	for entry in inventory:
+		var item_id := str(entry.get("id", ""))
+		counts[item_id] = int(counts.get(item_id, 0)) + int(entry.get("qty", 1))
+	for slot in equipment.keys():
+		var worn := str(equipment.get(slot, ""))
+		if worn.is_empty():
+			continue
+		counts[worn] = int(counts.get(worn, 0)) - 1
+		if int(counts[worn]) <= 0:
+			counts.erase(worn)
+	return counts
+
+
+func ensure_placements() -> void:
+	var expected: Dictionary = bag_counts()
+	var seen: Dictionary = {}
+	for place in placements:
+		var item_id := str(place.get("id", ""))
+		seen[item_id] = int(seen.get(item_id, 0)) + 1
+		var size: Vector2i = Stoneshard.footprint(item_id)
+		var px := int(place.get("x", 0))
+		var py := int(place.get("y", 0))
+		if px < 0 or py < 0 or px + size.x > Stoneshard.GRID_W or py + size.y > Stoneshard.GRID_H:
+			rebuild_placements()
+			return
+	if seen.size() != expected.size():
+		rebuild_placements()
+		return
+	for item_id in expected.keys():
+		if int(seen.get(item_id, 0)) != int(expected[item_id]):
+			rebuild_placements()
+			return
+
+
+func move_placement(index: int, x: int, y: int) -> bool:
+	ensure_placements()
+	if index < 0 or index >= placements.size():
+		return false
+	var place: Dictionary = placements[index]
+	var item_id := str(place.get("id", ""))
+	var size: Vector2i = Stoneshard.footprint(item_id)
+	if x < 0 or y < 0 or x + size.x > Stoneshard.GRID_W or y + size.y > Stoneshard.GRID_H:
+		return false
+	var occupied: Dictionary = {}
+	for i in placements.size():
+		if i == index:
+			continue
+		var other: Dictionary = placements[i]
+		for yy in int(other.get("h", 1)):
+			for xx in int(other.get("w", 1)):
+				occupied[Vector2i(int(other.get("x", 0)) + xx, int(other.get("y", 0)) + yy)] = true
+	for yy in size.y:
+		for xx in size.x:
+			if occupied.has(Vector2i(x + xx, y + yy)):
+				return false
+	place["x"] = x
+	place["y"] = y
+	place["w"] = size.x
+	place["h"] = size.y
+	changed.emit()
+	return true
+
+
+func drop_item(item_id: String) -> String:
+	if is_equipped(item_id) and count_item(item_id) <= 1:
+		return "Unequip that item before dropping your last one."
+	if not remove_item(item_id, 1):
+		return "You do not have that item."
+	push_log("Dropped %s." % GameData.item_name(item_id))
+	return "Dropped %s." % GameData.item_name(item_id)
+
+
 func rebuild_placements() -> void:
 	placements.clear()
 	var occupied: Dictionary = {}
+	var skip: Dictionary = {}
+	for slot in equipment.keys():
+		var worn := str(equipment.get(slot, ""))
+		if not worn.is_empty():
+			skip[worn] = int(skip.get(worn, 0)) + 1
 	for entry in inventory:
 		var item_id := str(entry.get("id", ""))
 		var qty := int(entry.get("qty", 1))
 		for _n in qty:
+			if int(skip.get(item_id, 0)) > 0:
+				skip[item_id] = int(skip[item_id]) - 1
+				continue
 			var spot := _find_free_cell(item_id, occupied)
 			if spot.x < 0:
 				continue

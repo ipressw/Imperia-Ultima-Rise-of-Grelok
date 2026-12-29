@@ -7,7 +7,7 @@ Pinned engine: **Godot 4.3.stable** (`4.3.stable.official`). Renderer: **Compati
 ## Play the slice
 
 1. **Title** — New Campaign, Continue, Quit. Concept-art portraits on a tiled station deck.
-2. **Character Creation** — name your spacer and pick exactly **two** starting skills (50.0 each). Starter kit updates live.
+2. **Character Creation** — name your spacer and choose an origin card. Each origin sets attributes, opens ability trees, and issues a starting kit.
 3. **Seamless tile world** — exploration and combat share one grid. Every step, strike, cast, item use, or wait advances a world turn.
 4. **Imperial Space Station** — walk Center Plaza, Trade Market, Hangar Bay, Housing, and Medbay / Cantina through connected doorways.
 5. **Hangar shuttle** — Arid Frontier salvage, fauna, and brute patrols. Zuno Approach unlocks after the relay falls or a personal ship is registered.

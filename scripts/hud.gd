@@ -9,6 +9,10 @@ signal request_rest
 signal request_hotbar(index: int)
 signal request_swap
 
+const CELL := 36
+const WIN_TOP := 4.0
+const WIN_H := 576.0
+
 var world: Node
 var hp_bar: ProgressBar
 var mana_bar: ProgressBar
@@ -22,11 +26,46 @@ var hotbar_buttons: Array = []
 var belt_buttons: Array = []
 var status_row: HBoxContainer
 var log_label: Label
+var log_scroll: ScrollContainer
+var log_panel: PanelContainer
+var belt_row: HBoxContainer
 var tooltip: PanelContainer
-var tooltip_label: Label
+var tooltip_label: RichTextLabel
 var drag_item: String = ""
 var ability_tab: String = "weapon"
 var selected_tree: String = "arc_blades"
+
+var left_win: PanelContainer
+var right_win: PanelContainer
+var mid_win: PanelContainer
+var left_title: Label
+var right_title: Label
+var mid_title: Label
+var left_body: VBoxContainer
+var right_body: VBoxContainer
+var mid_body: VBoxContainer
+var context_menu: PanelContainer
+var bag_grid: Control
+var vendor_grid: Control
+var drag_kind: String = ""
+var drag_index: int = -1
+var drag_ghost: TextureRect
+var vendor_places: Array = []
+var open_mode: String = ""
+var _trade_vendor: String = "weapons"
+
+
+class TreeCanvas extends Control:
+	var links: Array = []
+
+	func _draw() -> void:
+		for link in links:
+			var a: Vector2 = link[0]
+			var b: Vector2 = link[1]
+			var mid := Vector2(a.x, (a.y + b.y) * 0.5)
+			draw_line(a, mid, Color("7eb7c9"), 2.0)
+			draw_line(mid, Vector2(b.x, mid.y), Color("7eb7c9"), 2.0)
+			draw_line(Vector2(b.x, mid.y), b, Color("7eb7c9"), 2.0)
 
 
 func _ready() -> void:
@@ -53,84 +92,101 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _frame_box() -> StyleBoxTexture:
-	var box := StyleBoxTexture.new()
-	box.texture = load("res://assets/ui/panel_frame_9slice.png")
-	box.texture_margin_left = 8
-	box.texture_margin_right = 8
-	box.texture_margin_top = 8
-	box.texture_margin_bottom = 8
-	box.content_margin_left = 8
-	box.content_margin_right = 8
-	box.content_margin_top = 6
-	box.content_margin_bottom = 6
-	return box
+func _input(event: InputEvent) -> void:
+	if drag_ghost and event is InputEventMouseMotion:
+		drag_ghost.global_position = get_global_mouse_position() - drag_ghost.size * 0.5
+	if drag_ghost and event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_finish_drag()
+
+
+func _frame(path: String, margin: int, content: int) -> StyleBoxTexture:
+	return UIKit.frame_box(path, margin, content)
 
 
 func _panel() -> PanelContainer:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _frame_box())
+	panel.add_theme_stylebox_override("panel", _frame("res://assets/ui/ui_panel_9.png", 40, 18))
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.clip_contents = true
 	return panel
 
 
 func _build() -> void:
-	var bars := TextureRect.new()
-	bars.texture = load("res://assets/ui/hud_bars_cluster.png")
-	bars.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bars.stretch_mode = TextureRect.STRETCH_SCALE
-	bars.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	bars.offset_left = -210
-	bars.offset_right = 210
-	bars.offset_top = -118
-	bars.offset_bottom = -78
-	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bars)
+	_build_bars()
+	_build_hotbar()
+	_build_dock()
+	_build_log()
+	_build_belt()
+	_build_tooltip()
+	_build_overlay()
+	_build_context()
+	drag_ghost = TextureRect.new()
+	drag_ghost.visible = false
+	drag_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	drag_ghost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	drag_ghost.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	drag_ghost.size = Vector2(40, 40)
+	drag_ghost.z_index = 40
+	add_child(drag_ghost)
 
-	hp_bar = ProgressBar.new()
-	hp_bar.show_percentage = false
-	hp_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	hp_bar.offset_left = -196
-	hp_bar.offset_right = -8
-	hp_bar.offset_top = -108
-	hp_bar.offset_bottom = -96
-	hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(hp_bar)
-	mana_bar = ProgressBar.new()
-	mana_bar.show_percentage = false
-	mana_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	mana_bar.offset_left = 8
-	mana_bar.offset_right = 196
-	mana_bar.offset_top = -108
-	mana_bar.offset_bottom = -96
-	mana_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(mana_bar)
-	hp_label = UIKit.label("HP", 11, UIKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER, false)
-	hp_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	hp_label.offset_left = -196
-	hp_label.offset_right = -8
-	hp_label.offset_top = -96
-	hp_label.offset_bottom = -80
-	hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(hp_label)
-	mana_label = UIKit.label("EN", 11, UIKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER, false)
-	mana_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	mana_label.offset_left = 8
-	mana_label.offset_right = 196
-	mana_label.offset_top = -96
-	mana_label.offset_bottom = -80
-	mana_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(mana_label)
 
+func _build_bars() -> void:
+	var row := UIKit.hbox(10)
+	row.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	row.offset_left = -250
+	row.offset_right = 250
+	row.offset_top = -128
+	row.offset_bottom = -96
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(row)
+	row.add_child(_bar_block("Health", UIKit.HP, true))
+	row.add_child(_bar_block("Energy", UIKit.MANA, false))
 	status_row = UIKit.hbox(3)
 	status_row.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	status_row.offset_left = -120
-	status_row.offset_right = 120
-	status_row.offset_top = -142
-	status_row.offset_bottom = -118
+	status_row.offset_left = -140
+	status_row.offset_right = 140
+	status_row.offset_top = -154
+	status_row.offset_bottom = -128
 	status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(status_row)
 
+
+func _bar_block(caption: String, fill: Color, health: bool) -> Control:
+	var wrap := UIKit.vbox(1)
+	wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(UIKit.label(caption, 11, fill, HORIZONTAL_ALIGNMENT_CENTER, false))
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(180, 14)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bg := UIKit.panel_box(Color("0e0d0b"), Color("3a3228"), 1, 1)
+	bg.content_margin_left = 1
+	bg.content_margin_right = 1
+	bg.content_margin_top = 1
+	bg.content_margin_bottom = 1
+	var fill_box := UIKit.panel_box(fill, fill, 0, 1)
+	fill_box.content_margin_left = 0
+	fill_box.content_margin_right = 0
+	fill_box.content_margin_top = 0
+	fill_box.content_margin_bottom = 0
+	bar.add_theme_stylebox_override("background", bg)
+	bar.add_theme_stylebox_override("fill", fill_box)
+	wrap.add_child(bar)
+	var value := UIKit.label("", 11, UIKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER, false)
+	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(value)
+	if health:
+		hp_bar = bar
+		hp_label = value
+	else:
+		mana_bar = bar
+		mana_label = value
+	return wrap
+
+
+func _build_hotbar() -> void:
 	var hot_art := TextureRect.new()
 	hot_art.texture = load("res://assets/ui/tactical_hotbar_9slot.png")
 	hot_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -142,7 +198,6 @@ func _build() -> void:
 	hot_art.offset_bottom = -8
 	hot_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hot_art)
-
 	var hot := UIKit.hbox(4)
 	hot.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	hot.offset_left = -230
@@ -169,12 +224,74 @@ func _build() -> void:
 	swap_ii.pressed.connect(func() -> void: request_swap.emit())
 	hot.add_child(swap_ii)
 
-	var belt := UIKit.hbox(3)
+
+func _build_dock() -> void:
+	var left := UIKit.hbox(4)
+	left.mouse_filter = Control.MOUSE_FILTER_STOP
+	left.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	left.offset_left = 8
+	left.offset_top = -52
+	left.offset_right = 220
+	left.offset_bottom = -6
+	add_child(left)
+	_dock_icon(left, "hud_char", "Character", show_character)
+	_dock_icon(left, "hud_inv", "Inventory", show_inventory)
+	_dock_icon(left, "hud_abil", "Abilities", show_abilities)
+	_dock_icon(left, "hud_body", "Health", show_injury)
+	var right := UIKit.hbox(4)
+	right.mouse_filter = Control.MOUSE_FILTER_STOP
+	right.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	right.offset_left = -220
+	right.offset_top = -52
+	right.offset_right = -8
+	right.offset_bottom = -6
+	add_child(right)
+	_dock_icon(right, "hud_quest", "Quests", show_quests)
+	_dock_icon(right, "hud_map", "Map", show_map)
+	_dock_icon(right, "hud_rest", "Rest", func() -> void: request_rest.emit())
+	_dock_icon(right, "hud_menu", "Menu", show_system_menu)
+
+
+func _dock_icon(dock: HBoxContainer, icon: String, tip: String, cb: Callable) -> void:
+	var btn := TextureButton.new()
+	btn.texture_normal = load("res://assets/ui/%s.png" % icon)
+	btn.ignore_texture_size = true
+	btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	btn.custom_minimum_size = Vector2(44, 44)
+	btn.tooltip_text = tip
+	btn.pressed.connect(cb)
+	btn.mouse_entered.connect(func() -> void: _show_tip(tip))
+	dock.add_child(btn)
+
+
+func _build_log() -> void:
+	log_panel = PanelContainer.new()
+	log_panel.add_theme_stylebox_override("panel", UIKit.frame_box_xy("res://assets/ui/ui_log_9.png", 28, 22, 12))
+	log_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	log_panel.offset_left = 8
+	log_panel.offset_top = -214
+	log_panel.offset_right = 292
+	log_panel.offset_bottom = -58
+	log_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	log_panel.clip_contents = true
+	add_child(log_panel)
+	log_scroll = ScrollContainer.new()
+	log_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	log_scroll.custom_minimum_size = Vector2(250, 120)
+	log_panel.add_child(log_scroll)
+	log_label = UIKit.label("", 11, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	log_label.custom_minimum_size = Vector2(240, 0)
+	log_scroll.add_child(log_label)
+
+
+func _build_belt() -> void:
+	belt_row = UIKit.hbox(3)
+	var belt := belt_row
 	belt.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	belt.offset_left = 8
-	belt.offset_top = -196
+	belt.offset_top = -258
 	belt.offset_right = 180
-	belt.offset_bottom = -156
+	belt.offset_bottom = -218
 	belt.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(belt)
 	for i in 4:
@@ -184,44 +301,25 @@ func _build() -> void:
 		belt.add_child(btn)
 		belt_buttons.append(btn)
 
-	var dock := UIKit.hbox(3)
-	dock.mouse_filter = Control.MOUSE_FILTER_STOP
-	dock.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	dock.offset_left = -430
-	dock.offset_top = -168
-	dock.offset_right = -8
-	dock.offset_bottom = -140
-	add_child(dock)
-	_dock_btn(dock, "Char", show_character)
-	_dock_btn(dock, "Inv", show_inventory)
-	_dock_btn(dock, "Abil", show_abilities)
-	_dock_btn(dock, "Body", show_injury)
-	_dock_btn(dock, "Quest", show_quests)
-	_dock_btn(dock, "Map", show_map)
-	_dock_btn(dock, "Rest", func() -> void: request_rest.emit())
-	_dock_btn(dock, "Menu", show_system_menu)
 
-	var log_panel := _panel()
-	log_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	log_panel.offset_left = 8
-	log_panel.offset_top = -168
-	log_panel.offset_right = 280
-	log_panel.offset_bottom = -58
-	log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(log_panel)
-	log_label = UIKit.label("", 11, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
-	log_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	log_panel.add_child(log_label)
-
-	tooltip = _panel()
+func _build_tooltip() -> void:
+	tooltip = PanelContainer.new()
+	tooltip.add_theme_stylebox_override("panel", _frame("res://assets/ui/ui_tooltip_9.png", 20, 12))
 	tooltip.visible = false
 	tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tooltip.z_index = 30
 	add_child(tooltip)
-	tooltip_label = UIKit.label("", 12, UIKit.TEXT)
-	tooltip_label.custom_minimum_size = Vector2(220, 0)
+	tooltip_label = RichTextLabel.new()
+	tooltip_label.bbcode_enabled = true
+	tooltip_label.fit_content = true
+	tooltip_label.scroll_active = false
+	tooltip_label.custom_minimum_size = Vector2(230, 0)
+	tooltip_label.add_theme_font_size_override("normal_font_size", 12)
+	tooltip_label.add_theme_color_override("default_color", UIKit.TEXT)
 	tooltip.add_child(tooltip_label)
 
+
+func _build_overlay() -> void:
 	overlay = Control.new()
 	UIKit.full_rect(overlay)
 	overlay.visible = false
@@ -229,52 +327,159 @@ func _build() -> void:
 	add_child(overlay)
 	var dim := ColorRect.new()
 	UIKit.full_rect(dim)
-	dim.color = Color(0, 0, 0, 0.45)
+	dim.color = Color(0, 0, 0, 0.28)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.gui_input.connect(_overlay_click)
 	overlay.add_child(dim)
-	overlay_card = _panel()
-	overlay_card.set_anchors_preset(Control.PRESET_CENTER)
-	overlay_card.offset_left = -430
-	overlay_card.offset_right = 430
-	overlay_card.offset_top = -280
-	overlay_card.offset_bottom = 230
-	overlay.add_child(overlay_card)
-	var card_v := UIKit.vbox(4)
-	overlay_card.add_child(card_v)
-	overlay_title = UIKit.label("Panel", 15, UIKit.AMBER, HORIZONTAL_ALIGNMENT_CENTER)
-	card_v.add_child(overlay_title)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(820, 430)
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	card_v.add_child(scroll)
-	overlay_body = UIKit.vbox(4)
-	overlay_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(overlay_body)
-	var close_btn := UIKit.wide_button("Close", 26)
-	close_btn.pressed.connect(hide_overlay)
-	card_v.add_child(close_btn)
+	left_win = _make_window(true)
+	right_win = _make_window(false)
+	mid_win = _panel()
+	mid_win.visible = false
+	mid_win.set_anchors_preset(Control.PRESET_CENTER)
+	mid_win.offset_left = -220
+	mid_win.offset_right = 220
+	mid_win.offset_top = -180
+	mid_win.offset_bottom = 180
+	overlay.add_child(mid_win)
+	var mid_v := UIKit.vbox(6)
+	mid_win.add_child(mid_v)
+	var mid_head := _header_row("Panel", hide_overlay)
+	mid_title = mid_head.get_meta("title_label")
+	mid_v.add_child(mid_head)
+	mid_body = UIKit.vbox(4)
+	mid_v.add_child(mid_body)
+	overlay_card = left_win
+	overlay_title = left_title
+	overlay_body = left_body
 
 
-func _dock_btn(dock: HBoxContainer, text: String, cb: Callable) -> void:
-	var btn := UIKit.button(text, 26)
-	btn.custom_minimum_size = Vector2(46, 26)
-	btn.pressed.connect(cb)
-	dock.add_child(btn)
+func _make_window(left: bool) -> PanelContainer:
+	var win := _panel()
+	win.visible = false
+	if left:
+		win.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		win.offset_left = 6
+		win.offset_top = WIN_TOP
+		win.offset_right = 520
+		win.offset_bottom = WIN_TOP + WIN_H
+	else:
+		win.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		win.offset_left = -436
+		win.offset_top = WIN_TOP
+		win.offset_right = -6
+		win.offset_bottom = WIN_TOP + WIN_H
+	overlay.add_child(win)
+	var col := UIKit.vbox(4)
+	win.add_child(col)
+	var head := _header_row("Panel", hide_overlay)
+	col.add_child(head)
+	var body := UIKit.vbox(4)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(body)
+	if left:
+		left_title = head.get_meta("title_label")
+		left_body = body
+	else:
+		right_title = head.get_meta("title_label")
+		right_body = body
+	return win
+
+
+func _header_row(title: String, close_cb: Callable) -> HBoxContainer:
+	var row := UIKit.hbox(6)
+	var plate := PanelContainer.new()
+	plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	plate.add_theme_stylebox_override("panel", UIKit.frame_box_xy("res://assets/ui/ui_header_9.png", 36, 12, 10))
+	var lab := UIKit.label(title, 14, UIKit.AMBER, HORIZONTAL_ALIGNMENT_CENTER, false)
+	plate.add_child(lab)
+	row.add_child(plate)
+	var close := TextureButton.new()
+	close.texture_normal = load("res://assets/ui/ui_close.png")
+	close.ignore_texture_size = true
+	close.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	close.custom_minimum_size = Vector2(28, 28)
+	close.pressed.connect(close_cb)
+	row.add_child(close)
+	row.set_meta("title_label", lab)
+	return row
+
+
+func _build_context() -> void:
+	context_menu = PanelContainer.new()
+	context_menu.add_theme_stylebox_override("panel", _frame("res://assets/ui/ui_tooltip_9.png", 18, 8))
+	context_menu.visible = false
+	context_menu.z_index = 35
+	context_menu.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(context_menu)
+
+
+func _overlay_click(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		context_menu.visible = false
+		tooltip.visible = false
+
+
+func _chrome_visible(show_chrome: bool) -> void:
+	if log_panel:
+		log_panel.visible = show_chrome
+	if belt_row:
+		belt_row.visible = show_chrome
 
 
 func hide_overlay() -> void:
 	overlay.visible = false
+	_chrome_visible(true)
+	left_win.visible = false
+	right_win.visible = false
+	mid_win.visible = false
 	tooltip.visible = false
+	context_menu.visible = false
+	open_mode = ""
+	_clear_drag()
 
 
-func _open_window(title: String) -> void:
+func _open_side(which: String, title: String) -> VBoxContainer:
 	overlay.visible = true
-	overlay_title.text = title
+	_chrome_visible(false)
 	tooltip.visible = false
-	_clear_body()
+	context_menu.visible = false
+	mid_win.visible = false
+	if which == "left":
+		left_win.visible = true
+		left_win.offset_bottom = WIN_TOP + WIN_H
+		left_title.text = title
+		_clear(left_body)
+		overlay_body = left_body
+		overlay_title = left_title
+		overlay_card = left_win
+		return left_body
+	right_win.visible = true
+	right_title.text = title
+	_clear(right_body)
+	overlay_body = right_body
+	overlay_title = right_title
+	overlay_card = right_win
+	return right_body
 
 
-func _clear_body() -> void:
-	for child in overlay_body.get_children():
+func _open_mid(title: String) -> void:
+	overlay.visible = true
+	_chrome_visible(false)
+	left_win.visible = false
+	right_win.visible = false
+	mid_win.visible = true
+	mid_title.text = title
+	tooltip.visible = false
+	context_menu.visible = false
+	_clear(mid_body)
+	overlay_body = mid_body
+	overlay_title = mid_title
+	overlay_card = mid_win
+	open_mode = "mid"
+
+
+func _clear(box: VBoxContainer) -> void:
+	for child in box.get_children():
 		child.queue_free()
 
 
@@ -284,11 +489,13 @@ func _on_message(_text: String) -> void:
 
 func _refresh_log() -> void:
 	var lines: Array = GameState.log_lines
-	var start := maxi(0, lines.size() - 6)
+	var start := maxi(0, lines.size() - 40)
 	var shown: PackedStringArray = []
 	for i in range(start, lines.size()):
 		shown.append(str(lines[i]))
 	log_label.text = "\n".join(shown)
+	if log_scroll:
+		log_scroll.scroll_vertical = 100000
 
 
 func refresh() -> void:
@@ -394,7 +601,7 @@ func _hotbar_drop(index: int, event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not drag_item.is_empty():
 		if Stoneshard.ABILITIES.has(drag_item):
 			GameState.assign_hotbar(index, drag_item)
-			drag_item = ""
+			_clear_drag()
 			refresh()
 
 
@@ -407,18 +614,40 @@ func _belt_pressed(index: int) -> void:
 
 
 func _show_tip(text: String) -> void:
-	tooltip_label.text = text
+	var lines := text.split("\n")
+	if lines.size() >= 2 and lines[1] in ["Common", "Uncommon", "Rare"]:
+		var tone := "ece6d8"
+		if lines[1] == "Uncommon":
+			tone = "7eb7c9"
+		elif lines[1] == "Rare":
+			tone = "d7b56d"
+		var rest := ""
+		for i in range(2, lines.size()):
+			rest += "\n" + lines[i]
+		tooltip_label.text = "[color=#%s]%s[/color]\n[color=#%s]%s[/color]%s" % [tone, lines[0], tone, lines[1], rest]
+	else:
+		tooltip_label.text = text
 	tooltip.visible = true
-	tooltip.position = get_local_mouse_position() + Vector2(16, 16)
+	var pos := get_local_mouse_position() + Vector2(16, 16)
+	pos.x = clampf(pos.x, 8.0, 1280.0 - 260.0)
+	pos.y = clampf(pos.y, 8.0, 720.0 - 160.0)
+	tooltip.position = pos
+	tooltip.reset_size()
 
 
 func _show_ability_tip(ability_id: String) -> void:
 	var data: Dictionary = Stoneshard.ability(ability_id)
 	var cost: int = GameState.energy_cost(int(data.get("energy", 0)))
 	var backfire: float = float(GameState.derived_stats().get("backfire", 0.0)) if bool(data.get("magic", false)) else 0.0
-	_show_tip("%s\n%s\nEnergy %d   Cooldown %d   Range %d\nBackfire %.1f%%\n%s" % [
+	var state := "Locked"
+	if GameState.learned_abilities.has(ability_id):
+		state = "Learned"
+	elif GameState.can_learn(ability_id).is_empty():
+		state = "Learnable"
+	_show_tip("%s\n%s  ·  %s\nEnergy %d   Cooldown %d   Range %d\nBackfire %.1f%%\n%s" % [
 		str(data.get("name", ability_id)),
 		str(data.get("kind", "")).capitalize(),
+		state,
 		cost,
 		GameState.cooldown_turns(int(data.get("cooldown", 0))),
 		int(data.get("range", 0)),
@@ -429,103 +658,255 @@ func _show_ability_tip(ability_id: String) -> void:
 
 func _item_tip(item_id: String) -> String:
 	var data: Dictionary = GameData.item(item_id)
-	var rarity := "Common"
 	var price := int(data.get("price", 0))
+	var rarity := "Common"
 	if price >= 200:
 		rarity = "Rare"
 	elif price >= 80:
 		rarity = "Uncommon"
 	var size: Vector2i = Stoneshard.footprint(item_id)
-	return "%s\n%s\nDMG %s   DEF %s\nDurability 100/100\nWeight %s   Size %dx%d\nValue %d CR\n%s" % [
-		GameData.item_name(item_id), rarity,
-		str(data.get("damage", 0)), str(data.get("defense", 0)),
-		str(data.get("weight", "light")), size.x, size.y, price,
-		str(data.get("desc", "")),
+	var lines: PackedStringArray = [
+		"%s" % GameData.item_name(item_id),
+		rarity,
+		"────────────",
 	]
+	if int(data.get("damage", 0)) > 0:
+		lines.append("Damage  %s" % str(data.get("damage", 0)))
+	if int(data.get("defense", 0)) > 0:
+		lines.append("Protection  %s" % str(data.get("defense", 0)))
+	if int(data.get("range", 0)) > 0:
+		lines.append("Range  %s" % str(data.get("range", 0)))
+	lines.append("Durability  100/100")
+	lines.append("Weight  %s" % str(data.get("weight", "light")))
+	lines.append("Size  %dx%d" % [size.x, size.y])
+	lines.append("Value  %d CR" % price)
+	var desc := str(data.get("desc", ""))
+	if not desc.is_empty():
+		lines.append(desc)
+	return "\n".join(lines)
 
 
 func show_character() -> void:
-	_open_window("CHARACTER")
-	var row := UIKit.hbox(10)
-	overlay_body.add_child(row)
-	var doll := UIKit.vbox(3)
-	row.add_child(doll)
-	doll.add_child(_slot_button("head"))
-	var mid := UIKit.hbox(4)
-	doll.add_child(mid)
-	mid.add_child(_slot_button("amulet"))
-	mid.add_child(UIKit.sprite_rect(GameState.player_sprite, Vector2(90, 130)))
-	mid.add_child(_slot_button("backpack"))
-	var hands := UIKit.hbox(4)
-	doll.add_child(hands)
-	hands.add_child(_slot_button("main_hand"))
-	hands.add_child(_slot_button("chest"))
-	hands.add_child(_slot_button("off_hand"))
-	var low := UIKit.hbox(4)
-	doll.add_child(low)
-	low.add_child(_slot_button("hands"))
-	low.add_child(_slot_button("belt"))
-	low.add_child(_slot_button("boots"))
-	var rings := UIKit.hbox(4)
-	doll.add_child(rings)
-	rings.add_child(_slot_button("ring1"))
-	rings.add_child(_slot_button("ring2"))
-
-	var stats := UIKit.vbox(2)
+	open_mode = "character"
+	right_win.visible = false
+	var body := _open_side("left", "CHARACTER")
+	left_win.offset_right = 540
+	left_win.offset_bottom = 572
+	var top := UIKit.hbox(8)
+	body.add_child(top)
+	top.add_child(_paperdoll(false))
+	var stats := UIKit.vbox(3)
 	stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(stats)
-	stats.add_child(UIKit.label("%s   Level %d   XP %d / %d" % [GameState.spacer_name, GameState.level, GameState.xp, GameState.xp_needed()], 13, UIKit.AMBER))
-	stats.add_child(UIKit.label("Stat Points %d    Ability Points %d" % [GameState.stat_points, GameState.ability_points], 12, UIKit.COBALT))
+	top.add_child(stats)
+	stats.add_child(UIKit.label(GameState.spacer_name, 15, UIKit.AMBER, HORIZONTAL_ALIGNMENT_LEFT, false))
+	stats.add_child(UIKit.label(str(Stoneshard.origin(GameState.origin_id).get("name", GameState.origin_id)), 12, UIKit.COBALT, HORIZONTAL_ALIGNMENT_LEFT, false))
+	stats.add_child(UIKit.label("Level %d    SP %d    AP %d" % [GameState.level, GameState.stat_points, GameState.ability_points], 12, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, false))
+	var xp := ProgressBar.new()
+	xp.show_percentage = false
+	xp.max_value = GameState.xp_needed()
+	xp.value = GameState.xp
+	xp.custom_minimum_size = Vector2(160, 10)
+	stats.add_child(xp)
+	stats.add_child(UIKit.label("XP %d / %d" % [GameState.xp, GameState.xp_needed()], 11, UIKit.MUTED, HORIZONTAL_ALIGNMENT_LEFT, false))
 	for attr in Stoneshard.ATTRIBUTES:
-		var line := UIKit.hbox(4)
-		var lab := UIKit.label("%s  %d" % [Stoneshard.ATTR_LABELS[attr], int(GameState.attributes.get(attr, 10))], 12, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, false)
-		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		line.add_child(lab)
-		var plus := UIKit.button("+", 22)
-		plus.custom_minimum_size = Vector2(24, 22)
-		plus.disabled = GameState.stat_points <= 0 or int(GameState.attributes.get(attr, 10)) >= 30
-		plus.pressed.connect(_spend.bind(str(attr)))
-		line.add_child(plus)
-		stats.add_child(line)
+		stats.add_child(_attr_row(str(attr)))
 	var derived: Dictionary = GameState.derived_stats()
-	stats.add_child(UIKit.label("COMBAT", 12, UIKit.AMBER))
-	stats.add_child(UIKit.label("Weapon Damage %.0f%%   Accuracy %.0f%%   Crit %.0f%%   Fumble %.0f%%" % [
-		derived.weapon_damage, derived.accuracy, derived.crit_chance, derived.fumble
-	], 11, UIKit.TEXT))
-	stats.add_child(UIKit.label("Armor Pen %.0f%%   Cooldown %.0f%%   Energy Cost %.0f%%" % [
-		derived.armor_pen, derived.cooldown_duration, derived.energy_cost
-	], 11, UIKit.TEXT))
-	stats.add_child(UIKit.label("SURVIVAL", 12, UIKit.AMBER))
-	stats.add_child(UIKit.label("Health %.0f   Energy %.0f   Protection %.0f   Dodge %.0f%%" % [
-		GameState.max_hp(), GameState.max_mana(), derived.protection, derived.dodge
-	], 11, UIKit.TEXT))
-	stats.add_child(UIKit.label("Block %.0f%%   Block Power %.0f   Energy Rest. %.0f%%   Vision %d" % [
-		derived.block_chance, derived.block_power, derived.energy_restoration, int(derived.vision)
-	], 11, UIKit.TEXT))
-	stats.add_child(UIKit.label("MAGIC", 12, UIKit.AMBER))
-	stats.add_child(UIKit.label("Magic Power %.0f%%   Electromantic %.0f%%   Backfire %.1f%%   Miracle %.0f%%" % [
-		derived.magic_power, derived.electromantic_power, derived.backfire, derived.miracle
-	], 11, UIKit.TEXT))
-	stats.add_child(UIKit.label("RESIST", 12, UIKit.AMBER))
-	stats.add_child(UIKit.label("Move %.0f%%   Control %.0f%%   Bodypart %.0f%%   Armor Dmg %.0f%%" % [
-		derived.move_resistance, derived.control_resistance, derived.bodypart_damage, derived.armor_damage
-	], 11, UIKit.TEXT))
+	var cols := UIKit.hbox(6)
+	body.add_child(cols)
+	cols.add_child(_stat_column("COMBAT", [
+		["Weapon Damage", "%.0f%%" % derived.weapon_damage, "Scales melee and ranged weapon hits."],
+		["Accuracy", "%.0f%%" % derived.accuracy, "Chance to land a strike."],
+		["Crit Chance", "%.0f%%" % derived.crit_chance, "Chance for a critical hit."],
+		["Crit Efficiency", "%.0f%%" % derived.crit_efficiency, "Bonus damage on a critical hit."],
+		["Fumble", "%.0f%%" % derived.fumble, "Chance to fumble an attack."],
+		["Armor Pen", "%.0f%%" % derived.armor_pen, "Ignores part of enemy protection."],
+		["Bodypart Damage", "%.0f%%" % derived.bodypart_damage, "Injury dealt to body parts."],
+		["Armor Damage", "%.0f%%" % derived.armor_damage, "Wear dealt to enemy armor."],
+	]))
+	cols.add_child(_stat_column("SURVIVAL", [
+		["Max Health", "%.0f" % GameState.max_hp(), "Hit points before collapse."],
+		["Max Energy", "%.0f" % GameState.max_mana(), "Energy for abilities and casts."],
+		["Energy Rest.", "%.0f%%" % derived.energy_restoration, "Energy recovered each turn. Heavy armor cuts this."],
+		["Protection", "%.0f" % derived.protection, "Flat damage reduction from armor."],
+		["Dodge", "%.0f%%" % derived.dodge, "Chance to avoid a hit."],
+		["Block", "%.0f%%" % derived.block_chance, "Chance to block with a shield."],
+		["Block Power", "%.0f" % derived.block_power, "Damage stopped by a block."],
+		["Vision", "%d" % int(derived.vision), "Sight radius in tiles."],
+	]))
+	var cols2 := UIKit.hbox(8)
+	body.add_child(cols2)
+	cols2.add_child(_stat_column("MAGIC", [
+		["Magic Power", "%.0f%%" % derived.magic_power, "Scales spell damage."],
+		["Electromantic", "%.0f%%" % derived.electromantic_power, "Bonus power for Electromancy."],
+		["Backfire", "%.1f%%" % derived.backfire, "Chance a spell turns on the caster."],
+		["Miracle", "%.0f%%" % derived.miracle, "Chance a treatment exceeds its normal effect."],
+		["Cooldown", "%.0f%%" % derived.cooldown_duration, "Ability cooldown duration."],
+		["Energy Cost", "%.0f%%" % derived.energy_cost, "Ability energy cost."],
+	]))
+	cols2.add_child(_stat_column("RESIST", [
+		["Move Resist", "%.0f%%" % derived.move_resistance, "Resistance to forced movement."],
+		["Control Resist", "%.0f%%" % derived.control_resistance, "Resistance to control effects."],
+		["Counter", "%.0f%%" % derived.counter, "Chance to counter after a block or dodge."],
+		["Block Recovery", "%.0f" % derived.block_recovery, "How quickly block recovers."],
+		["Healing", "%.0f%%" % derived.healing_efficiency, "Effectiveness of healing."],
+		["Health Rest.", "%.0f%%" % derived.health_restoration, "Health recovered while resting."],
+	]))
 
 
-func _slot_button(slot: String) -> Button:
-	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(64, 48)
+func _attr_row(attr: String) -> Control:
+	var line := UIKit.hbox(4)
+	var icon := TextureRect.new()
+	icon.texture = load("res://assets/ui/attr_%s.png" % attr.substr(0, 3))
+	icon.custom_minimum_size = Vector2(24, 24)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	line.add_child(icon)
+	var lab := UIKit.label(str(Stoneshard.ATTR_LABELS[attr]), 12, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, false)
+	lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(lab)
+	line.add_child(UIKit.label("%d" % int(GameState.attributes.get(attr, 10)), 13, UIKit.AMBER, HORIZONTAL_ALIGNMENT_RIGHT, false))
+	var plus := TextureButton.new()
+	plus.texture_normal = load("res://assets/ui/ui_plus.png")
+	plus.ignore_texture_size = true
+	plus.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	plus.custom_minimum_size = Vector2(24, 24)
+	plus.disabled = GameState.stat_points <= 0 or int(GameState.attributes.get(attr, 10)) >= 30
+	plus.pressed.connect(_spend.bind(attr))
+	line.add_child(plus)
+	return line
+
+
+func _stat_column(title: String, rows: Array) -> Control:
+	var col := UIKit.vbox(1)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_child(UIKit.label(title, 12, UIKit.AMBER, HORIZONTAL_ALIGNMENT_LEFT, false))
+	var div := TextureRect.new()
+	div.texture = load("res://assets/ui/ui_divider.png")
+	div.custom_minimum_size = Vector2(120, 8)
+	div.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	div.stretch_mode = TextureRect.STRETCH_SCALE
+	col.add_child(div)
+	for row in rows:
+		var line := UIKit.hbox(4)
+		var lab := UIKit.label(str(row[0]), 10, UIKit.MUTED, HORIZONTAL_ALIGNMENT_LEFT, false)
+		lab.custom_minimum_size = Vector2(118, 0)
+		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lab.mouse_filter = Control.MOUSE_FILTER_STOP
+		lab.mouse_entered.connect(_show_tip.bind(str(row[2])))
+		line.add_child(lab)
+		var val := UIKit.label(str(row[1]), 10, UIKit.TEXT, HORIZONTAL_ALIGNMENT_RIGHT, false)
+		val.mouse_filter = Control.MOUSE_FILTER_STOP
+		val.mouse_entered.connect(_show_tip.bind("%s: %s\n%s" % [str(row[0]), str(row[1]), str(row[2])]))
+		line.add_child(val)
+		col.add_child(line)
+	return col
+
+
+func _paperdoll(compact: bool) -> Control:
+	var wrap := UIKit.vbox(3)
+	var slot_px := 38 if compact else 42
+	var head := UIKit.hbox(3)
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	wrap.add_child(head)
+	head.add_child(_equip_slot("head", slot_px))
+	var mid := UIKit.hbox(3)
+	wrap.add_child(mid)
+	var left_col := UIKit.vbox(3)
+	mid.add_child(left_col)
+	left_col.add_child(_equip_slot("amulet", slot_px))
+	left_col.add_child(_equip_slot("main_hand", slot_px))
+	left_col.add_child(_equip_slot("ring1", slot_px))
+	var portrait := UIKit.vbox(2)
+	mid.add_child(portrait)
+	portrait.add_child(UIKit.sprite_rect(GameState.player_sprite, Vector2(72 if compact else 84, 96 if compact else 112)))
+	var plinth := TextureRect.new()
+	plinth.texture = load("res://assets/ui/ui_plinth.png")
+	plinth.custom_minimum_size = Vector2(78 if compact else 92, 16)
+	plinth.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	plinth.stretch_mode = TextureRect.STRETCH_SCALE
+	portrait.add_child(plinth)
+	var right_col := UIKit.vbox(3)
+	mid.add_child(right_col)
+	right_col.add_child(_equip_slot("backpack", slot_px))
+	right_col.add_child(_equip_slot("off_hand", slot_px))
+	right_col.add_child(_equip_slot("ring2", slot_px))
+	var low := UIKit.hbox(3)
+	low.alignment = BoxContainer.ALIGNMENT_CENTER
+	wrap.add_child(low)
+	low.add_child(_equip_slot("hands", slot_px))
+	low.add_child(_equip_slot("chest", slot_px))
+	low.add_child(_equip_slot("belt", slot_px))
+	low.add_child(_equip_slot("boots", slot_px))
+	return wrap
+
+
+func _sil_for(slot: String) -> String:
+	match slot:
+		"head":
+			return "sil_head"
+		"amulet":
+			return "sil_amulet"
+		"ring1", "ring2":
+			return "sil_ring"
+		"hands":
+			return "sil_hands"
+		"boots":
+			return "sil_boots"
+		"belt":
+			return "sil_belt"
+		"backpack":
+			return "sil_back"
+		"main_hand":
+			return "sil_main"
+		"off_hand":
+			return "sil_off"
+		"chest":
+			return "sil_chest"
+		_:
+			return "sil_chest"
+
+
+func _equip_slot(slot: String, px: int) -> Control:
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(px, px)
+	var frame := TextureRect.new()
+	frame.texture = load("res://assets/ui/ui_slot.png")
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.stretch_mode = TextureRect.STRETCH_SCALE
+	UIKit.full_rect(frame)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(frame)
 	var item_id := str(GameState.equipment.get(slot, ""))
-	btn.text = slot.replace("_", " ")
-	if not item_id.is_empty():
-		var tex: Texture2D = load(GameData.item_icon_path(item_id))
-		if tex:
-			btn.icon = tex
-			btn.expand_icon = true
-			btn.text = ""
-		btn.tooltip_text = _item_tip(item_id)
-		btn.pressed.connect(_unequip.bind(slot))
-	return btn
+	var art := TextureRect.new()
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	art.offset_left = 6
+	art.offset_top = 6
+	art.offset_right = -6
+	art.offset_bottom = -6
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if item_id.is_empty():
+		art.texture = load("res://assets/ui/%s.png" % _sil_for(slot))
+		art.modulate = Color(1.15, 1.08, 0.95, 1.0)
+	else:
+		art.texture = load(GameData.item_icon_path(item_id))
+	holder.add_child(art)
+	var hit := Button.new()
+	hit.flat = true
+	UIKit.full_rect(hit)
+	hit.mouse_entered.connect(_equip_hover.bind(slot))
+	hit.pressed.connect(_unequip.bind(slot))
+	holder.add_child(hit)
+	return holder
+
+
+func _equip_hover(slot: String) -> void:
+	var item_id := str(GameState.equipment.get(slot, ""))
+	if item_id.is_empty():
+		_show_tip(slot.replace("_", " ").capitalize())
+	else:
+		_show_tip(_item_tip(item_id))
 
 
 func _spend(attr: String) -> void:
@@ -534,54 +915,163 @@ func _spend(attr: String) -> void:
 
 
 func show_inventory() -> void:
-	_open_window("INVENTORY")
-	GameState.rebuild_placements()
+	open_mode = "inventory"
+	left_win.visible = false
+	right_win.offset_left = -456
+	var body := _open_side("right", "INVENTORY")
+	body.add_child(_paperdoll(true))
+	GameState.ensure_placements()
+	bag_grid = _make_bag_grid(GameState.placements, false)
+	body.add_child(bag_grid)
+	body.add_child(_inv_footer())
+
+
+func _inv_footer() -> Control:
+	var foot := UIKit.vbox(2)
+	var weight := ProgressBar.new()
+	weight.show_percentage = false
+	weight.max_value = maxf(1.0, GameState.carry_capacity())
+	weight.value = GameState.carry_weight()
+	weight.custom_minimum_size = Vector2(200, 10)
+	foot.add_child(weight)
 	var row := UIKit.hbox(8)
-	overlay_body.add_child(row)
-	var grid := GridContainer.new()
-	grid.columns = Stoneshard.GRID_W
-	grid.add_theme_constant_override("h_separation", 2)
-	grid.add_theme_constant_override("v_separation", 2)
-	row.add_child(grid)
-	var occupied: Dictionary = {}
-	for place in GameState.placements:
+	foot.add_child(row)
+	row.add_child(UIKit.label("Weight %.1f / %.1f" % [GameState.carry_weight(), GameState.carry_capacity()], 11, UIKit.COBALT, HORIZONTAL_ALIGNMENT_LEFT, false))
+	var gold := UIKit.label("%d CR" % GameState.credits, 12, UIKit.AMBER, HORIZONTAL_ALIGNMENT_RIGHT, false)
+	gold.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(gold)
+	return foot
+
+
+func _make_bag_grid(places: Array, vendor: bool) -> Control:
+	var grid := Control.new()
+	var cols := 10 if not vendor else 8
+	var rows := 6
+	grid.custom_minimum_size = Vector2(cols * CELL, rows * CELL)
+	grid.mouse_filter = Control.MOUSE_FILTER_STOP
+	for y in rows:
+		for x in cols:
+			var cell := TextureRect.new()
+			cell.texture = load("res://assets/ui/ui_slot.png")
+			cell.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			cell.stretch_mode = TextureRect.STRETCH_SCALE
+			cell.position = Vector2(x * CELL, y * CELL)
+			cell.size = Vector2(CELL, CELL)
+			cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			grid.add_child(cell)
+	for i in places.size():
+		var place: Dictionary = places[i]
 		var item_id := str(place.get("id", ""))
-		var px := int(place.get("x", 0))
-		var py := int(place.get("y", 0))
-		for yy in int(place.get("h", 1)):
-			for xx in int(place.get("w", 1)):
-				occupied[Vector2i(px + xx, py + yy)] = item_id
-	for y in Stoneshard.GRID_H:
-		for x in Stoneshard.GRID_W:
-			var btn := Button.new()
-			btn.custom_minimum_size = Vector2(40, 40)
-			var item_id := str(occupied.get(Vector2i(x, y), ""))
-			if not item_id.is_empty():
-				var tex: Texture2D = load(GameData.item_icon_path(item_id))
-				if tex:
-					btn.icon = tex
-					btn.expand_icon = true
-				btn.mouse_entered.connect(func() -> void: _show_tip(_item_tip(item_id)))
-				btn.gui_input.connect(_item_input.bind(item_id))
-			grid.add_child(btn)
-	var side := UIKit.vbox(3)
-	row.add_child(side)
-	side.add_child(UIKit.sprite_rect(GameState.player_sprite, Vector2(80, 110)))
-	side.add_child(UIKit.label("%d CR" % GameState.credits, 13, UIKit.AMBER))
-	side.add_child(UIKit.label("Weight %.1f / %.1f" % [GameState.carry_weight(), GameState.carry_capacity()], 12, UIKit.COBALT))
-	side.add_child(UIKit.label("Right-click an item to equip, use, or read a slate. Hover for the tooltip.", 11, UIKit.MUTED))
+		var item := TextureRect.new()
+		item.texture = load(GameData.item_icon_path(item_id))
+		item.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		item.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		item.position = Vector2(int(place.get("x", 0)) * CELL + 3, int(place.get("y", 0)) * CELL + 3)
+		item.size = Vector2(int(place.get("w", 1)) * CELL - 6, int(place.get("h", 1)) * CELL - 6)
+		item.mouse_filter = Control.MOUSE_FILTER_STOP
+		item.gui_input.connect(_bag_item_input.bind(i, item_id, vendor))
+		item.mouse_entered.connect(_show_item_hover.bind(item_id, vendor))
+		grid.add_child(item)
+	if vendor:
+		vendor_grid = grid
+	else:
+		bag_grid = grid
+	return grid
 
 
-func _item_input(item_id: String, event: InputEvent) -> void:
+func _show_item_hover(item_id: String, vendor: bool) -> void:
+	var text := _item_tip(item_id)
+	if open_mode == "trade":
+		var price := GameData.vendor_price(item_id, 0.0, vendor)
+		text += "\n%s  %d CR" % ["Buy" if vendor else "Sell", price]
+	_show_tip(text)
+
+
+func _bag_item_input(index: int, item_id: String, vendor: bool, event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_RIGHT:
-			_item_action(item_id)
+		if event.button_index == MOUSE_BUTTON_RIGHT and not vendor:
+			_show_context(item_id)
 		elif event.button_index == MOUSE_BUTTON_LEFT:
-			drag_item = item_id
-			_show_tip(_item_tip(item_id))
+			_begin_drag(item_id, "vendor" if vendor else "bag", index)
+
+
+func _begin_drag(item_id: String, kind: String, index: int) -> void:
+	drag_item = item_id
+	drag_kind = kind
+	drag_index = index
+	drag_ghost.texture = load(GameData.item_icon_path(item_id))
+	drag_ghost.visible = true
+	drag_ghost.global_position = get_global_mouse_position() - drag_ghost.size * 0.5
+	_show_tip(_item_tip(item_id))
+
+
+func _finish_drag() -> void:
+	if drag_item.is_empty():
+		return
+	var mouse := get_global_mouse_position()
+	if open_mode == "trade" and drag_kind == "bag" and vendor_grid and _contains(vendor_grid, mouse):
+		status_text.emit(GameState.sell_item(drag_item))
+		_clear_drag()
+		show_trade(_trade_vendor)
+		return
+	if open_mode == "trade" and drag_kind == "vendor" and bag_grid and _contains(bag_grid, mouse):
+		status_text.emit(GameState.buy_item(drag_item))
+		_clear_drag()
+		show_trade(_trade_vendor)
+		return
+	if drag_kind == "bag" and bag_grid and _contains(bag_grid, mouse):
+		var local: Vector2 = bag_grid.get_global_transform().affine_inverse() * mouse
+		var cx := int(local.x / CELL)
+		var cy := int(local.y / CELL)
+		GameState.move_placement(drag_index, cx, cy)
+		_clear_drag()
+		if open_mode == "trade":
+			show_trade(_trade_vendor)
+		else:
+			show_inventory()
+		return
+	_clear_drag()
+
+
+func _contains(node: Control, mouse: Vector2) -> bool:
+	return node.get_global_rect().has_point(mouse)
+
+
+func _clear_drag() -> void:
+	drag_item = ""
+	drag_kind = ""
+	drag_index = -1
+	if drag_ghost:
+		drag_ghost.visible = false
+
+
+func _show_context(item_id: String) -> void:
+	for child in context_menu.get_children():
+		child.queue_free()
+	var col := UIKit.vbox(2)
+	context_menu.add_child(col)
+	var data: Dictionary = GameData.item(item_id)
+	var slot := str(data.get("slot", ""))
+	if slot == "consumable":
+		col.add_child(_menu_btn("Use", _item_action.bind(item_id)))
+	if slot == "slate":
+		col.add_child(_menu_btn("Read", _item_action.bind(item_id)))
+	if not str(data.get("equip", "")).is_empty():
+		col.add_child(_menu_btn("Equip", _item_action.bind(item_id)))
+	col.add_child(_menu_btn("Drop", _drop_item.bind(item_id)))
+	context_menu.visible = true
+	context_menu.position = get_local_mouse_position() + Vector2(8, 8)
+	context_menu.reset_size()
+
+
+func _menu_btn(text: String, cb: Callable) -> Button:
+	var btn := UIKit.wide_button(text, 24)
+	btn.pressed.connect(cb)
+	return btn
 
 
 func _item_action(item_id: String) -> void:
+	context_menu.visible = false
 	var data: Dictionary = GameData.item(item_id)
 	var slot := str(data.get("slot", ""))
 	if slot == "slate":
@@ -591,7 +1081,19 @@ func _item_action(item_id: String) -> void:
 		_assign_belt(item_id)
 	elif not str(data.get("equip", "")).is_empty():
 		status_text.emit(GameState.equip_item(item_id))
-	show_inventory()
+	if open_mode == "trade":
+		show_trade(_trade_vendor)
+	else:
+		show_inventory()
+
+
+func _drop_item(item_id: String) -> void:
+	context_menu.visible = false
+	status_text.emit(GameState.drop_item(item_id))
+	if open_mode == "trade":
+		show_trade(_trade_vendor)
+	else:
+		show_inventory()
 
 
 func _assign_belt(item_id: String) -> void:
@@ -604,50 +1106,152 @@ func _assign_belt(item_id: String) -> void:
 
 
 func show_abilities() -> void:
-	_open_window("ABILITIES    %d points" % GameState.ability_points)
+	open_mode = "abilities"
+	left_win.visible = false
+	right_win.offset_left = -700
+	var body := _open_side("right", "ABILITIES")
 	if not GameState.unlocked_trees.has(selected_tree):
 		for tree_id in GameState.unlocked_trees:
 			selected_tree = str(tree_id)
 			ability_tab = str(Stoneshard.tree(selected_tree).get("category", "weapon"))
 			break
 	var tabs := UIKit.hbox(4)
-	overlay_body.add_child(tabs)
+	body.add_child(tabs)
 	for category in ["weapon", "utility", "magic"]:
-		var btn := UIKit.button(category.capitalize(), 24)
-		btn.pressed.connect(_ability_category.bind(category))
-		tabs.add_child(btn)
-	var trees := GridContainer.new()
-	trees.columns = 4
-	overlay_body.add_child(trees)
+		tabs.add_child(_tab_btn(category.capitalize(), ability_tab == category, _ability_category.bind(category)))
+	var split := UIKit.hbox(8)
+	body.add_child(split)
+	var list := UIKit.vbox(2)
+	list.custom_minimum_size = Vector2(176, 0)
+	split.add_child(list)
 	for tree_id in Stoneshard.TREE_ORDER.get(ability_tab, []):
-		var tree: Dictionary = Stoneshard.tree(str(tree_id))
-		var btn := UIKit.button(str(tree.get("name", tree_id)), 22)
-		btn.pressed.connect(_select_tree.bind(str(tree_id)))
-		trees.add_child(btn)
+		list.add_child(_tree_row(str(tree_id)))
+	var tree_col := UIKit.vbox(4)
+	tree_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.add_child(tree_col)
+	var head := UIKit.hbox(6)
+	tree_col.add_child(head)
+	var emblem := TextureRect.new()
+	emblem.texture = load("res://assets/ui/emblem_%s.png" % selected_tree)
+	emblem.custom_minimum_size = Vector2(36, 36)
+	emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	head.add_child(emblem)
 	var unlocked: bool = GameState.unlocked_trees.has(selected_tree)
-	overlay_body.add_child(UIKit.label("%s  ·  %s" % [
-		str(Stoneshard.tree(selected_tree).get("name", selected_tree)),
-		"unlocked" if unlocked else "locked — read its data slate",
-	], 12, UIKit.COBALT if unlocked else UIKit.MUTED))
+	var tree_title := UIKit.vbox(0)
+	tree_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(tree_title)
+	tree_title.add_child(UIKit.label(str(Stoneshard.tree(selected_tree).get("name", selected_tree)), 13, UIKit.AMBER, HORIZONTAL_ALIGNMENT_LEFT, false))
+	tree_title.add_child(UIKit.label("Unlocked" if unlocked else "Locked — read its data slate", 11, UIKit.COBALT if unlocked else UIKit.MUTED, HORIZONTAL_ALIGNMENT_LEFT, false))
+	tree_col.add_child(_ability_tree())
+	body.add_child(UIKit.label("Ability Points  %d" % GameState.ability_points, 13, UIKit.AMBER, HORIZONTAL_ALIGNMENT_RIGHT, false))
+
+
+func _tab_btn(text: String, on: bool, cb: Callable) -> Button:
+	var btn := Button.new()
+	btn.text = text
+	btn.custom_minimum_size = Vector2(108, 32)
+	var path := "res://assets/ui/ui_tab_on.png" if on else "res://assets/ui/ui_tab.png"
+	btn.add_theme_stylebox_override("normal", UIKit.frame_box_xy(path, 18, 10, 8))
+	btn.add_theme_stylebox_override("hover", UIKit.frame_box_xy("res://assets/ui/ui_tab_on.png", 18, 10, 8))
+	btn.add_theme_stylebox_override("pressed", UIKit.frame_box_xy("res://assets/ui/ui_tab_on.png", 18, 10, 8))
+	btn.pressed.connect(cb)
+	return btn
+
+
+func _tree_row(tree_id: String) -> Control:
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(160, 28)
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var unlocked: bool = GameState.unlocked_trees.has(tree_id)
+	btn.text = "  " + str(Stoneshard.tree(tree_id).get("name", tree_id))
+	btn.icon = load("res://assets/ui/emblem_%s.png" % tree_id)
+	btn.expand_icon = true
+	btn.modulate = Color.WHITE if unlocked else Color(0.45, 0.45, 0.45)
+	if tree_id == selected_tree:
+		btn.add_theme_stylebox_override("normal", UIKit.frame_box_xy("res://assets/ui/ui_tab_on.png", 16, 8, 6))
+	btn.pressed.connect(_select_tree.bind(tree_id))
+	return btn
+
+
+func _ability_tree() -> Control:
+	var canvas := TreeCanvas.new()
+	canvas.custom_minimum_size = Vector2(400, 360)
+	canvas.mouse_filter = Control.MOUSE_FILTER_STOP
+	var spots := {
+		1: Vector2(172, 4),
+		2: Vector2(72, 92),
+		3: Vector2(272, 92),
+		4: Vector2(8, 184),
+		5: Vector2(172, 184),
+		6: Vector2(336, 184),
+		7: Vector2(8, 276),
+		8: Vector2(172, 276),
+		9: Vector2(336, 276),
+	}
 	var ids: Array = Stoneshard.tree_abilities(selected_tree)
-	for tier in [1, 2, 3]:
-		var line := UIKit.hbox(8)
-		overlay_body.add_child(line)
-		for ability_id in ids:
-			var data: Dictionary = Stoneshard.ability(str(ability_id))
-			if int(data.get("tier", 1)) != tier:
-				continue
-			var btn := Button.new()
-			btn.custom_minimum_size = Vector2(54, 54)
-			var tex: Texture2D = load(GameData.ability_icon_path(str(ability_id)))
-			if tex:
-				btn.icon = tex
-				btn.expand_icon = true
-			var learned: bool = GameState.learned_abilities.has(str(ability_id))
-			btn.modulate = data.get("tint", Color.WHITE) if learned else Color(0.35, 0.35, 0.35)
-			btn.mouse_entered.connect(_show_ability_tip.bind(str(ability_id)))
-			btn.pressed.connect(_learn_or_drag.bind(str(ability_id)))
-			line.add_child(btn)
+	var centers: Dictionary = {}
+	for ability_id in ids:
+		var n := int(str(ability_id).get_slice("_", str(ability_id).get_slice_count("_") - 1))
+		# ids are tree_1 .. tree_9; tree names can contain underscores
+		n = int(str(ability_id).substr(str(ability_id).rfind("_") + 1))
+		var pos: Vector2 = spots.get(n, Vector2(156, 8))
+		centers[str(ability_id)] = pos + Vector2(28, 28)
+	for ability_id in ids:
+		var data: Dictionary = Stoneshard.ability(str(ability_id))
+		for req in data.get("requires", []):
+			if centers.has(str(req)) and centers.has(str(ability_id)):
+				canvas.links.append([centers[str(req)], centers[str(ability_id)]])
+	canvas.queue_redraw()
+	for ability_id in ids:
+		var n := int(str(ability_id).substr(str(ability_id).rfind("_") + 1))
+		var pos: Vector2 = spots.get(n, Vector2(156, 8))
+		canvas.add_child(_ability_node(str(ability_id), pos))
+	return canvas
+
+
+func _ability_node(ability_id: String, pos: Vector2) -> Control:
+	var holder := Control.new()
+	holder.position = pos
+	holder.size = Vector2(56, 56)
+	holder.custom_minimum_size = Vector2(56, 56)
+	var learned: bool = GameState.learned_abilities.has(ability_id)
+	var learnable: bool = GameState.can_learn(ability_id).is_empty()
+	var frame := TextureRect.new()
+	frame.texture = load("res://assets/ui/ui_slot_hot.png" if learned or learnable else "res://assets/ui/ui_slot.png")
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.stretch_mode = TextureRect.STRETCH_SCALE
+	frame.size = Vector2(56, 56)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if learned:
+		frame.modulate = Color("d7b56d")
+	holder.add_child(frame)
+	var icon := TextureRect.new()
+	icon.texture = load(GameData.ability_icon_path(ability_id))
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.position = Vector2(8, 8)
+	icon.size = Vector2(40, 40)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not learned:
+		icon.modulate = Color(0.55, 0.55, 0.55) if learnable else Color(0.28, 0.28, 0.28)
+	holder.add_child(icon)
+	if not learned and not learnable:
+		var lock := TextureRect.new()
+		lock.texture = load("res://assets/ui/ui_lock.png")
+		lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		lock.position = Vector2(34, 34)
+		lock.size = Vector2(20, 20)
+		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(lock)
+	var hit := Button.new()
+	hit.flat = true
+	hit.size = Vector2(56, 56)
+	hit.mouse_entered.connect(_show_ability_tip.bind(ability_id))
+	hit.pressed.connect(_learn_or_drag.bind(ability_id))
+	holder.add_child(hit)
+	return holder
 
 
 func _ability_category(category: String) -> void:
@@ -673,47 +1277,153 @@ func _learn_or_drag(ability_id: String) -> void:
 
 
 func show_injury() -> void:
-	_open_window("HEALTH")
-	var row := UIKit.hbox(10)
-	overlay_body.add_child(row)
-	var worst := 100.0
+	open_mode = "injury"
+	right_win.visible = false
+	left_win.offset_right = 560
+	var body := _open_side("left", "HEALTH")
+	var row := UIKit.hbox(8)
+	body.add_child(row)
+	row.add_child(_body_doll())
+	var parts := UIKit.vbox(2)
+	parts.custom_minimum_size = Vector2(170, 0)
+	row.add_child(parts)
+	parts.add_child(UIKit.label("HEALTH", 12, UIKit.AMBER, HORIZONTAL_ALIGNMENT_LEFT, false))
 	for part in GameData.BODY_PARTS:
-		worst = minf(worst, GameState.part_integrity(part))
-	var state := 0
-	if worst < 75.0:
-		state = 1
-	if worst < 50.0:
-		state = 2
-	if worst < 25.0:
-		state = 3
-	var atlas := AtlasTexture.new()
-	atlas.atlas = load("res://assets/ui/body_injury_doll_states.png")
-	atlas.region = Rect2(state * 256, 0, 256, 384)
+		parts.add_child(_part_row(str(part)))
+	var meters := UIKit.vbox(2)
+	meters.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(meters)
+	meters.add_child(UIKit.label("CONDITIONS", 12, UIKit.AMBER, HORIZONTAL_ALIGNMENT_LEFT, false))
+	meters.add_child(_meter("pain", "Pain", GameState.pain, true))
+	meters.add_child(_meter("intox", "Intoxication", GameState.intoxication, true))
+	meters.add_child(_meter("morale", "Morale", GameState.morale, false))
+	meters.add_child(_meter("sanity", "Sanity", GameState.sanity, false))
+	meters.add_child(_meter("hunger", "Hunger", GameState.hunger, true))
+	meters.add_child(_meter("thirst", "Thirst", GameState.thirst, true))
+	meters.add_child(_meter("fatigue", "Fatigue", GameState.fatigue, true))
+	var treats := UIKit.hbox(6)
+	body.add_child(treats)
+	for pair in [["treat_bandage", "bandage", "Bandage"], ["treat_splint", "splint", "Splint"], ["treat_stim", "med_stim", "Stim"], ["treat_pain", "painkillers", "Painkillers"]]:
+		treats.add_child(_treat_btn(str(pair[0]), str(pair[1]), str(pair[2])))
+	body.add_child(UIKit.label("Selected  %s" % GameState.selected_part.replace("_", " "), 12, UIKit.COBALT, HORIZONTAL_ALIGNMENT_LEFT, false))
+
+
+func _health_color(value: float) -> Color:
+	if value >= 75.0:
+		return Color("7dae78")
+	if value >= 50.0:
+		return Color("d4b04a")
+	if value >= 25.0:
+		return Color("d4843a")
+	return Color("c45a4a")
+
+
+func _body_doll() -> Control:
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(140, 300)
+	holder.size = Vector2(140, 300)
+	holder.clip_contents = true
 	var doll := TextureRect.new()
-	doll.texture = atlas
-	doll.custom_minimum_size = Vector2(140, 210)
+	doll.texture = load("res://assets/ui/ui_body_doll.png")
 	doll.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	doll.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	row.add_child(doll)
-	var col := UIKit.vbox(2)
-	row.add_child(col)
-	for part in GameData.BODY_PARTS:
-		var btn := UIKit.wide_button("%s  %.0f%%%s" % [
-			part.replace("_", " "),
-			GameState.part_integrity(part),
-			"  bleed" if int(GameState.bleeding.get(part, 0)) > 0 else "",
-		], 22)
-		btn.pressed.connect(_select_part.bind(part))
-		col.add_child(btn)
-	col.add_child(UIKit.label("Pain %.0f   Intoxication %.0f" % [GameState.pain, GameState.intoxication], 12, UIKit.TEXT))
-	col.add_child(UIKit.label("Morale %.0f   Sanity %.0f" % [GameState.morale, GameState.sanity], 12, UIKit.TEXT))
-	col.add_child(UIKit.label("Hunger %.0f   Thirst %.0f   Fatigue %.0f" % [GameState.hunger, GameState.thirst, GameState.fatigue], 12, UIKit.TEXT))
-	var treats := UIKit.hbox(4)
-	col.add_child(treats)
-	for pair in [["Bandage", "bandage"], ["Splint", "splint"], ["Stim", "med_stim"], ["Pain", "painkillers"]]:
-		var btn := UIKit.button(str(pair[0]), 22)
-		btn.pressed.connect(_treat.bind(str(pair[1])))
-		treats.add_child(btn)
+	UIKit.full_rect(doll)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/ui/body_doll_tint.gdshader")
+	mat.set_shader_parameter("head_tint", _health_color(GameState.part_integrity("head")))
+	mat.set_shader_parameter("torso_tint", _health_color(GameState.part_integrity("torso")))
+	mat.set_shader_parameter("larm_tint", _health_color(GameState.part_integrity("left_arm")))
+	mat.set_shader_parameter("rarm_tint", _health_color(GameState.part_integrity("right_arm")))
+	mat.set_shader_parameter("lleg_tint", _health_color(GameState.part_integrity("left_leg")))
+	mat.set_shader_parameter("rleg_tint", _health_color(GameState.part_integrity("right_leg")))
+	doll.material = mat
+	doll.mouse_filter = Control.MOUSE_FILTER_STOP
+	doll.gui_input.connect(_doll_input.bind(doll))
+	holder.add_child(doll)
+	return holder
+
+
+func _doll_input(doll: TextureRect, event: InputEvent) -> void:
+	if event is InputEventMouseMotion or (event is InputEventMouseButton and event.pressed):
+		var local: Vector2 = doll.get_local_mouse_position()
+		var uv := Vector2(local.x / maxf(1.0, doll.size.x), local.y / maxf(1.0, doll.size.y))
+		var part := _part_at(uv)
+		_show_tip("%s  %.0f%%" % [part.replace("_", " "), GameState.part_integrity(part)])
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_select_part(part)
+
+
+func _part_at(uv: Vector2) -> String:
+	if uv.y < 0.20:
+		return "head"
+	if uv.y < 0.54:
+		if uv.x < 0.34:
+			return "left_arm"
+		if uv.x > 0.66:
+			return "right_arm"
+		return "torso"
+	if uv.x < 0.50:
+		return "left_leg"
+	return "right_leg"
+
+
+func _part_row(part: String) -> Control:
+	var line := UIKit.hbox(4)
+	var btn := UIKit.button(part.replace("_", " "), 22)
+	btn.custom_minimum_size = Vector2(86, 22)
+	btn.pressed.connect(_select_part.bind(part))
+	btn.mouse_entered.connect(_show_tip.bind("%s  %.0f%%%s" % [
+		part.replace("_", " "),
+		GameState.part_integrity(part),
+		"  bleeding" if int(GameState.bleeding.get(part, 0)) > 0 else "",
+	]))
+	line.add_child(btn)
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.max_value = 100
+	bar.value = GameState.part_integrity(part)
+	bar.custom_minimum_size = Vector2(70, 10)
+	var fill := UIKit.panel_box(_health_color(GameState.part_integrity(part)), _health_color(GameState.part_integrity(part)), 0, 1)
+	bar.add_theme_stylebox_override("fill", fill)
+	line.add_child(bar)
+	line.add_child(UIKit.label("%.0f" % GameState.part_integrity(part), 11, UIKit.TEXT, HORIZONTAL_ALIGNMENT_RIGHT, false))
+	return line
+
+
+func _meter(icon: String, caption: String, value: float, bad_high: bool) -> Control:
+	var line := UIKit.hbox(4)
+	var art := TextureRect.new()
+	art.texture = load("res://assets/ui/status_%s.png" % icon)
+	art.custom_minimum_size = Vector2(42, 42)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	line.add_child(art)
+	var col := UIKit.vbox(1)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(col)
+	col.add_child(UIKit.label("%s  %.0f" % [caption, value], 11, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, false))
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.max_value = 100
+	bar.value = value
+	bar.custom_minimum_size = Vector2(90, 8)
+	var tone := _health_color(100.0 - value) if bad_high else _health_color(value)
+	bar.add_theme_stylebox_override("fill", UIKit.panel_box(tone, tone, 0, 1))
+	col.add_child(bar)
+	line.mouse_entered.connect(_show_tip.bind("%s %.0f" % [caption, value]))
+	return line
+
+
+func _treat_btn(icon: String, item_id: String, caption: String) -> Control:
+	var btn := TextureButton.new()
+	btn.texture_normal = load("res://assets/ui/%s.png" % icon)
+	btn.ignore_texture_size = true
+	btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	btn.custom_minimum_size = Vector2(48, 48)
+	btn.tooltip_text = caption
+	btn.pressed.connect(_treat.bind(item_id))
+	btn.mouse_entered.connect(_show_tip.bind("%s\nTreat the selected body part." % caption))
+	return btn
 
 
 func _select_part(part: String) -> void:
@@ -731,13 +1441,11 @@ func show_skills() -> void:
 
 
 func show_quests() -> void:
-	overlay.visible = true
-	overlay_title.text = "Rise of Grelok"
-	_clear_body()
+	_open_mid("QUESTS")
 	var step: Dictionary = GameData.QUEST_STEPS[clampi(GameState.quest_step, 0, GameData.QUEST_STEPS.size() - 1)]
-	overlay_body.add_child(UIKit.label(str(step.get("title", "")), 14, UIKit.COBALT))
-	overlay_body.add_child(UIKit.label(str(step.get("detail", "")), 13, UIKit.TEXT))
-	overlay_body.add_child(UIKit.label("Raiders %d/2   Cores %d/3   Relay %s   Grelok %s" % [
+	mid_body.add_child(UIKit.label(str(step.get("title", "")), 14, UIKit.COBALT))
+	mid_body.add_child(UIKit.label(str(step.get("detail", "")), 13, UIKit.TEXT))
+	mid_body.add_child(UIKit.label("Raiders %d/2   Cores %d/3   Relay %s   Grelok %s" % [
 		GameState.raider_packs_cleared, GameState.cores_salvaged,
 		"cleared" if GameState.sentinels_cleared else "held",
 		"defeated" if GameState.grelok_defeated else "at large",
@@ -745,71 +1453,92 @@ func show_quests() -> void:
 
 
 func show_map() -> void:
-	overlay.visible = true
-	overlay_title.text = "Zone Map"
-	_clear_body()
-	overlay_body.add_child(UIKit.label(str(GameData.ZONE_TITLES.get(GameState.world_zone, GameState.world_zone)), 14, UIKit.COBALT))
-	overlay_body.add_child(UIKit.label("Station wings: Plaza, Trade, Hangar, Housing, Medbay / Cantina. Shuttle ramps reach the Arid Frontier and, once unlocked, Zuno.", 12, UIKit.MUTED))
-	overlay_body.add_child(UIKit.label("Zuno: %s" % ("open" if GameState.zuno_unlocked() else "locked"), 13, UIKit.AMBER))
+	_open_mid("ZONE MAP")
+	mid_body.add_child(UIKit.label(str(GameData.ZONE_TITLES.get(GameState.world_zone, GameState.world_zone)), 14, UIKit.COBALT))
+	mid_body.add_child(UIKit.label("Station wings: Plaza, Trade, Hangar, Housing, Medbay / Cantina. Shuttle ramps reach the Arid Frontier and, once unlocked, Zuno.", 12, UIKit.MUTED))
+	mid_body.add_child(UIKit.label("Zuno: %s" % ("open" if GameState.zuno_unlocked() else "locked"), 13, UIKit.AMBER))
 
 
 func show_system_menu() -> void:
-	overlay.visible = true
-	overlay_title.text = "Menu"
-	_clear_body()
-	overlay_body.add_child(UIKit.label("Level %d   XP %d / %d" % [GameState.level, GameState.xp, GameState.xp_needed()], 12, UIKit.MUTED))
+	_open_mid("MENU")
+	mid_body.add_child(UIKit.label("Level %d   XP %d / %d" % [GameState.level, GameState.xp, GameState.xp_needed()], 12, UIKit.MUTED))
 	var save_btn := UIKit.wide_button("Manual Save", 30)
 	save_btn.pressed.connect(_manual_save)
-	overlay_body.add_child(save_btn)
+	mid_body.add_child(save_btn)
 	var title_btn := UIKit.wide_button("Save & Title", 30)
 	title_btn.pressed.connect(_to_title)
-	overlay_body.add_child(title_btn)
+	mid_body.add_child(title_btn)
 
 
 func show_trade(vendor_id: String) -> void:
+	open_mode = "trade"
+	_trade_vendor = vendor_id
 	var vendor: Dictionary = GameData.VENDORS.get(vendor_id, {})
-	_open_window(str(vendor.get("name", "Trade")))
-	var row := UIKit.hbox(10)
-	overlay_body.add_child(row)
-	var left := UIKit.vbox(3)
-	row.add_child(left)
-	left.add_child(UIKit.label("VENDOR", 12, UIKit.AMBER))
+	overlay.visible = true
+	_chrome_visible(false)
+	mid_win.visible = false
+	left_win.visible = true
+	right_win.visible = true
+	left_win.offset_right = 470
+	right_win.offset_left = -456
+	left_title.text = "TRADING"
+	right_title.text = "INVENTORY"
+	_clear(left_body)
+	_clear(right_body)
+	overlay_body = right_body
+	overlay_title = right_title
+	var ident := UIKit.hbox(8)
+	left_body.add_child(ident)
+	var npc: Dictionary = GameData.NPCS.get(vendor_id if vendor_id != "medtech" else "supplies", {})
+	ident.add_child(UIKit.sprite_rect(str(npc.get("sprite", "scrap_tinkerer")), Vector2(64, 84)))
+	var ident_text := UIKit.vbox(2)
+	ident.add_child(ident_text)
+	ident_text.add_child(UIKit.label(str(vendor.get("name", "Vendor")), 14, UIKit.AMBER, HORIZONTAL_ALIGNMENT_LEFT, false))
+	ident_text.add_child(UIKit.label("Merchant", 12, UIKit.MUTED, HORIZONTAL_ALIGNMENT_LEFT, false))
+	ident_text.add_child(UIKit.label("%d CR" % _vendor_gold(vendor_id), 13, UIKit.COBALT, HORIZONTAL_ALIGNMENT_LEFT, false))
+	vendor_places = _pack_stock(vendor.get("stock", []))
+	left_body.add_child(_make_bag_grid(vendor_places, true))
+	left_body.add_child(UIKit.label("Drag stock onto your pack to buy.", 11, UIKit.MUTED))
+	GameState.ensure_placements()
+	right_body.add_child(_paperdoll(true))
+	right_body.add_child(_make_bag_grid(GameState.placements, false))
+	right_body.add_child(_inv_footer())
+	right_body.add_child(UIKit.label("Drag your items onto the vendor to sell.", 11, UIKit.MUTED))
+
+
+func _vendor_gold(vendor_id: String) -> int:
+	var vendor: Dictionary = GameData.VENDORS.get(vendor_id, {})
+	var total := 240
 	for item_id in vendor.get("stock", []):
-		left.add_child(_trade_row(str(item_id), true))
-	var right := UIKit.vbox(3)
-	row.add_child(right)
-	right.add_child(UIKit.label("YOUR PACK    %d CR" % GameState.credits, 12, UIKit.AMBER))
-	for entry in GameState.inventory:
-		right.add_child(_trade_row(str(entry.get("id", "")), false))
+		total += GameData.vendor_price(str(item_id), 0.0, false)
+	return total
 
 
-func _trade_row(item_id: String, buying: bool) -> Control:
-	var row := UIKit.hbox(4)
-	row.add_child(UIKit.icon_rect(GameData.item_icon_path(item_id), Vector2(28, 28)))
-	var price := GameData.vendor_price(item_id, 0.0, buying)
-	var lab := UIKit.label("%s   %d CR" % [GameData.item_name(item_id), price], 12, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, false)
-	lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lab.mouse_entered.connect(func() -> void: _show_tip("%s\nPrice %d CR" % [_item_tip(item_id), price]))
-	row.add_child(lab)
-	var btn := UIKit.button("Buy" if buying else "Sell", 22)
-	btn.pressed.connect(_trade_act.bind(item_id, buying))
-	row.add_child(btn)
-	return row
-
-
-func _trade_act(item_id: String, buying: bool) -> void:
-	if buying:
-		status_text.emit(GameState.buy_item(item_id))
-	else:
-		status_text.emit(GameState.sell_item(item_id))
-	show_trade(_vendor_for_open())
-
-
-var _trade_vendor: String = "weapons"
-
-
-func _vendor_for_open() -> String:
-	return _trade_vendor
+func _pack_stock(stock: Array) -> Array:
+	var places: Array = []
+	var occupied: Dictionary = {}
+	for item_id in stock:
+		var size: Vector2i = Stoneshard.footprint(str(item_id))
+		var spot := Vector2i(-1, -1)
+		for y in range(0, 7 - size.y):
+			for x in range(0, 9 - size.x):
+				var free := true
+				for yy in size.y:
+					for xx in size.x:
+						if occupied.has(Vector2i(x + xx, y + yy)):
+							free = false
+				if free:
+					spot = Vector2i(x, y)
+					break
+			if spot.x >= 0:
+				break
+		if spot.x < 0:
+			continue
+		for yy in size.y:
+			for xx in size.x:
+				occupied[Vector2i(spot.x + xx, spot.y + yy)] = true
+		places.append({"id": str(item_id), "x": spot.x, "y": spot.y, "w": size.x, "h": size.y})
+	return places
 
 
 func open_trade(vendor_id: String) -> void:
@@ -818,8 +1547,16 @@ func open_trade(vendor_id: String) -> void:
 
 
 func _unequip(slot: String) -> void:
+	if str(GameState.equipment.get(slot, "")).is_empty():
+		return
 	status_text.emit(GameState.unequip_slot(slot))
-	show_character()
+	if open_mode == "inventory" or open_mode == "trade":
+		if open_mode == "trade":
+			show_trade(_trade_vendor)
+		else:
+			show_inventory()
+	else:
+		show_character()
 
 
 func _manual_save() -> void:

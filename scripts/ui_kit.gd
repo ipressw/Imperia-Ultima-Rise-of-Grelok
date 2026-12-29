@@ -31,12 +31,12 @@ static func build_theme() -> Theme:
 	theme.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.6))
 	theme.set_constant("shadow_offset_x", "Label", 1)
 	theme.set_constant("shadow_offset_y", "Label", 1)
-	theme.set_stylebox("panel", "PanelContainer", panel_box(PANEL, IRON, 2, 2))
-	theme.set_stylebox("normal", "Button", button_box(Color("241f1a"), IRON, 2))
-	theme.set_stylebox("hover", "Button", button_box(Color("3a3026"), BRONZE, 2))
-	theme.set_stylebox("pressed", "Button", button_box(Color("4a3c2c"), AMBER, 2))
-	theme.set_stylebox("disabled", "Button", button_box(Color("1c1b18"), Color("4a4034"), 2))
-	theme.set_stylebox("focus", "Button", button_box(Color("3a3026"), AMBER, 2))
+	theme.set_stylebox("panel", "PanelContainer", frame_box("res://assets/ui/ui_panel_9.png", 40, 28))
+	theme.set_stylebox("normal", "Button", frame_box("res://assets/ui/ui_button.png", 14, 10))
+	theme.set_stylebox("hover", "Button", frame_box("res://assets/ui/ui_slot_hot.png", 12, 10))
+	theme.set_stylebox("pressed", "Button", frame_box("res://assets/ui/ui_tab_on.png", 16, 8))
+	theme.set_stylebox("disabled", "Button", frame_box("res://assets/ui/ui_button.png", 14, 10))
+	theme.set_stylebox("focus", "Button", frame_box("res://assets/ui/ui_slot_hot.png", 12, 10))
 	theme.set_color("font_color", "Button", TEXT)
 	theme.set_color("font_hover_color", "Button", Color.WHITE)
 	theme.set_color("font_pressed_color", "Button", AMBER)
@@ -51,6 +51,34 @@ static func build_theme() -> Theme:
 	theme.set_stylebox("fill", "ProgressBar", panel_box(COBALT, COBALT, 0, 2))
 	theme.set_stylebox("panel", "ScrollContainer", panel_box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 0))
 	return theme
+
+
+static func frame_box(path: String, margin: int, content: int) -> StyleBoxTexture:
+	var box := StyleBoxTexture.new()
+	box.texture = load(path)
+	box.texture_margin_left = margin
+	box.texture_margin_right = margin
+	box.texture_margin_top = margin
+	box.texture_margin_bottom = margin
+	box.content_margin_left = content
+	box.content_margin_right = content
+	box.content_margin_top = content
+	box.content_margin_bottom = content
+	return box
+
+
+static func frame_box_xy(path: String, mx: int, my: int, content: int) -> StyleBoxTexture:
+	var box := StyleBoxTexture.new()
+	box.texture = load(path)
+	box.texture_margin_left = mx
+	box.texture_margin_right = mx
+	box.texture_margin_top = my
+	box.texture_margin_bottom = my
+	box.content_margin_left = content
+	box.content_margin_right = content
+	box.content_margin_top = maxi(6, content - 4)
+	box.content_margin_bottom = maxi(6, content - 4)
+	return box
 
 
 static func panel_box(bg: Color, border: Color, border_w: int, radius: int) -> StyleBoxFlat:
@@ -163,7 +191,7 @@ static func wide_button(text: String, min_h: float = 34.0) -> Button:
 
 static func panel() -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", panel_box(PANEL, IRON, 2, 2))
+	p.add_theme_stylebox_override("panel", frame_box("res://assets/ui/ui_panel_9.png", 40, 22))
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return p
