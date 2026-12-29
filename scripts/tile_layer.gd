@@ -19,6 +19,7 @@ var hover_cursor: AnimatedSprite2D
 var intent_marks: Array = []
 var intent_tiles: Array = []
 var wall_fronts: Array = []
+var station_open_id: String = ""
 
 
 func setup(p_map: GameMap) -> void:
@@ -134,15 +135,15 @@ func _build_tile(tile: Vector2i) -> void:
 		# Building footprints stay blocked, but the floor shows under the facade.
 		# Drawing wall tops there left a black rectangle around every building.
 		if game_map.zone_id == "station" and game_map.building_tiles.has(tile):
-			var under := _sprite(_station_floor_texture(tile), origin, Vector2(Grid.TILE, Grid.TILE))
-			under.z_index = -20
-			if not _landing_pad_edge(tile) and not _landing_pad_border(tile):
-				under.flip_h = ((tile.x * 3 + tile.y) % 2) == 0
-				under.flip_v = ((tile.x + tile.y * 5) % 3) == 0
-			add_child(under)
-			floor_sprites[tile] = under
+			if _station_alcove_wall(tile):
+				_paint_alcove_wall(tile, origin)
+				return
+			_paint_station_underlay(tile, origin)
 			return
 		_build_wall(tile, kind, origin)
+		return
+	if game_map.zone_id == "station" and bool(game_map.interiors.get(tile, false)):
+		_paint_station_interior(tile, origin)
 		return
 	var floor_tex := _floor_texture(kind, tile)
 	if game_map.zone_id == "station" and kind == "station_deck":
@@ -202,6 +203,21 @@ func _build_wall(tile: Vector2i, kind: String, origin: Vector2) -> void:
 	if (faces_south or faces_north) and not game_map.building_tiles.has(tile):
 		var front := _make_wall_front(tile, kind, faces_south)
 		wall_fronts.append(front)
+
+
+func set_station_interior_view(building_id: String) -> void:
+	if game_map == null or game_map.zone_id != "station":
+		return
+	if station_open_id == building_id:
+		return
+	station_open_id = building_id
+	for tile in game_map.building_tiles.keys():
+		var id := str(game_map.building_tiles[tile])
+		if not _station_enterable(id):
+			continue
+		_erase_tile_visuals(tile)
+		_build_tile(tile)
+	refresh_fow()
 
 
 func apply_visibility(visible: Dictionary, explored: Dictionary) -> void:
@@ -315,6 +331,94 @@ func _floor_texture(kind: String, tile: Vector2i) -> Texture2D:
 			return _tex(GameData.tile_path(kind))
 	var idx := absi(tile.x * 73856093 + tile.y * 19349663) % variants.size()
 	return _tex(variants[idx])
+
+
+func _paint_station_underlay(tile: Vector2i, origin: Vector2) -> void:
+	var under := _sprite(_station_floor_texture(tile), origin, Vector2(Grid.TILE, Grid.TILE))
+	under.z_index = -20
+	if not _landing_pad_edge(tile) and not _landing_pad_border(tile):
+		under.flip_h = ((tile.x * 3 + tile.y) % 2) == 0
+		under.flip_v = ((tile.x + tile.y * 5) % 3) == 0
+	add_child(under)
+	floor_sprites[tile] = under
+
+
+func _paint_station_interior(tile: Vector2i, origin: Vector2) -> void:
+	var id := str(game_map.building_tiles.get(tile, ""))
+	if id != "" and id == station_open_id:
+		var floor := _sprite(_floor_texture("interior_floor", tile), origin, Vector2(Grid.TILE, Grid.TILE))
+		floor.z_index = -20
+		add_child(floor)
+		floor_sprites[tile] = floor
+		return
+	if _station_alcove_wall(tile):
+		_paint_alcove_wall(tile, origin)
+		return
+	# Closed interiors used to show near-black floor around the facade.
+	# From outside, the deck continues up to the building base instead.
+	_paint_station_underlay(tile, origin)
+
+
+func _paint_alcove_wall(tile: Vector2i, origin: Vector2) -> void:
+	var top := _sprite(_tex("res://assets/environments/station/walls/station_wall_top.png"), origin, Vector2(Grid.TILE, Grid.TILE))
+	top.z_index = -12
+	add_child(top)
+	wall_sprites[tile] = top
+
+
+func _station_alcove_wall(tile: Vector2i) -> bool:
+	var id := str(game_map.building_tiles.get(tile, ""))
+	if id == "" or id == station_open_id:
+		return false
+	var building := _building_by_id(id)
+	if building.is_empty() or str(building.get("cutaway", "")) == "":
+		return false
+	var origin: Vector2i = building.get("origin", Vector2i.ZERO)
+	var size: Vector2i = building.get("size", Vector2i.ZERO)
+	# Landmarks set into the north bulkhead sit in a hull recess.
+	# Only the rows behind the sprite are plating. The deck wraps the base.
+	if origin.y > 4:
+		return false
+	var max_h := float(building.get("max_height", 0.0))
+	if max_h <= 0.0:
+		max_h = float(size.y * Grid.TILE)
+	var anchor_y := float(origin.y + size.y) * float(Grid.TILE)
+	var sprite_top := anchor_y - max_h + 8.0
+	var back_row := int(floor(sprite_top / float(Grid.TILE)))
+	return tile.y <= back_row
+
+
+func _station_enterable(id: String) -> bool:
+	var building := _building_by_id(id)
+	return not building.is_empty() and str(building.get("cutaway", "")) != ""
+
+
+func _building_by_id(id: String) -> Dictionary:
+	if game_map == null:
+		return {}
+	for building in game_map.buildings:
+		if str(building.get("id", "")) == id:
+			return building
+	return {}
+
+
+func _erase_tile_visuals(tile: Vector2i) -> void:
+	if floor_sprites.has(tile):
+		var floor: Node = floor_sprites[tile]
+		if is_instance_valid(floor):
+			floor.queue_free()
+		floor_sprites.erase(tile)
+	if wall_sprites.has(tile):
+		var wall: Node = wall_sprites[tile]
+		if is_instance_valid(wall):
+			wall.queue_free()
+		wall_sprites.erase(tile)
+	for key in [tile, Vector2i(tile.x, tile.y + 1000), Vector2i(tile.x + 2000, tile.y)]:
+		if overlay_sprites.has(key):
+			var overlay: Node = overlay_sprites[key]
+			if is_instance_valid(overlay):
+				overlay.queue_free()
+			overlay_sprites.erase(key)
 
 
 func _station_floor_texture(tile: Vector2i) -> Texture2D:

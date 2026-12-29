@@ -278,10 +278,13 @@ func _spawn_buildings() -> void:
 
 
 func _refresh_buildings() -> void:
+	var open_id := ""
 	for node in buildings:
 		if node == null or not is_instance_valid(node):
 			continue
 		var inside: bool = node.contains_tile(player_tile) and not bool(node.data.get("open", false))
+		if inside and not overview_mode:
+			open_id = str(node.data.get("id", ""))
 		node.set_cutaway(inside)
 		node.z_index = -8 if inside else 0
 		node.z_as_relative = true
@@ -303,6 +306,8 @@ func _refresh_buildings() -> void:
 			node.modulate = Color(0.55, 0.54, 0.52)
 		else:
 			node.modulate = Color(0.08, 0.09, 0.12)
+	if tiles:
+		tiles.set_station_interior_view(open_id)
 
 
 func debug_warp(tile: Vector2i) -> void:
