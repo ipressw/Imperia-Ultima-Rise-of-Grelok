@@ -48,11 +48,11 @@ func show_free_roam() -> void:
 		GameState.world_zone = "station"
 	GameState.location = "station" if GameState.world_zone == "station" or GameState.world_zone == "apartment" else GameState.world_zone
 	SaveManager.autosave()
-	_swap(preload("res://scripts/free_roam.gd").new())
+	_swap(preload("res://scripts/world.gd").new())
 
 
 func show_combat() -> void:
-	_swap(preload("res://scripts/combat.gd").new())
+	show_free_roam()
 
 
 func continue_campaign() -> void:

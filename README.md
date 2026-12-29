@@ -6,13 +6,14 @@ Pinned engine: **Godot 4.3.stable** (`4.3.stable.official`). Renderer: **Compati
 
 ## Play the slice
 
-1. **Title** — New Campaign, Continue, Quit.
-2. **Character Creation** — name your spacer and pick exactly **two** starting skills (50.0 each). Starter kit updates live.
-3. **Free roam** — walk the Imperial Space Station in real time. Center Plaza branches to Trade, Hangar, Housing, and Entertainment. Talk to NPCs for trainers, bank, vendors, quests, arena, and lounge.
-4. **Hangar shuttle** — Arid Frontier settlement/canyon with salvage nodes and visible brute raiders. Zuno Approach unlocks after the relay falls or a personal ship is registered.
-5. **FFT tactical combat** — isometric grid, CT turn order, Move / Action / Wait, Electromancy wand rules, and heavy-armor mana penalty.
+1. **Title** — New Campaign, Continue, Quit. Concept-art portraits on a tiled station deck.
+2. **Character Creation** — name your spacer and choose an origin card. Each origin sets attributes, opens ability trees, and issues a starting kit.
+3. **Seamless tile world** — exploration and combat share one grid. Every step, strike, cast, item use, or wait advances a world turn.
+4. **Imperial Space Station** — walk Center Plaza, Trade Market, Hangar Bay, Housing, and Medbay / Cantina through connected doorways.
+5. **Hangar shuttle** — Arid Frontier salvage, fauna, and brute patrols. Zuno Approach unlocks after the relay falls or a personal ship is registered.
+6. **Warlord Grelok** — volcanic Zuno citadel, hexers, and the Rise of Grelok bounty from Quest Commander Hale.
 
-Skills use a progressive Ultima-style curve: brisk gains from 0–50, slower mid and veteran bands, and a steep grind from 90.0 to Grandmaster 100.0. Caps remain **100.0** per skill and **700.0** total.
+Progression follows Stoneshard: XP levels, five attributes, and ability trees unlocked by data slates.
 
 Saves write to `user://savegame.json` (auto-save plus Menu → Manual Save).
 
@@ -20,14 +21,20 @@ Saves write to `user://savegame.json` (auto-save plus Menu → Manual Save).
 
 | Action | Mouse / touch | Keyboard | Gamepad |
 | --- | --- | --- | --- |
-| Walk | Click / tap | WASD / arrows | Left stick |
-| Interact / confirm | Click NPC / tap | E / Enter | A |
-| Move focus | — | Tab / arrows | D-pad / stick |
-| Back / menu | Menu button | Esc | Start / B |
-| Gear | Gear | I | X |
+| Step / path | Click / tap tile | WASD / arrows / QEZC | Left stick |
+| Strike | Click adjacent foe | Bump into foe | A on adjacent |
+| Interact | Click NPC / door / crate | F / Enter | A |
+| Wait | Wait button | Space | X |
+| Rest | Rest button | R | — |
+| Hotbar | Click 1–9 | 1–9 | — |
+| Loadout swap | I/II | Tab | Right stick |
+| Inventory | Inv | I | X is Wait; use Inv |
 | Skills | Skills | K | Y |
+| Menu | Menu | Esc | Start |
 
 Base resolution **1280×720**, stretch mode `canvas_items`, aspect `expand`.
+
+Electromancy requires an electric wand or arc staff. Heavy armor cuts energy regeneration.
 
 ## Download the Windows build
 
@@ -87,7 +94,7 @@ This slice ships a clean Windows folder ready for a Steam depot. Before a store 
 
 - `project.godot` — Godot 4.3, 1280×720, `gl_compatibility`
 - `autoload/` — game data, campaign state, save/load
-- `scripts/` — title, creation, free roam, dialogue, FFT combat, HUD, sprite rigs
-- `assets/art/` — approved concept art used as animated backdrops, portraits, and battle plates
-- `tests/smoke_test.gd` — headless Character Creation → roam → combat → save/load
+- `scripts/` — title, creation, seamless tile world, dialogue, HUD
+- `assets/tiles/`, `assets/sprites/`, `assets/icons/` — 94 concept-art PNGs
+- `tests/smoke_test.gd` — headless Character Creation → tile roam → same-grid combat → injury → save/load
 - `.github/workflows/build-windows.yml` — pinned Godot 4.3 Windows export

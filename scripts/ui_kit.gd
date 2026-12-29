@@ -1,19 +1,21 @@
 class_name UIKit
 extends RefCounted
 
-const BG := Color("0b1220")
-const PANEL := Color("121c2e")
-const PANEL_ALT := Color("18263c")
-const COBALT := Color("3ec6ff")
-const COBALT_DIM := Color("1d6f99")
-const AMBER := Color("f0b429")
-const TEXT := Color("e8eef7")
-const MUTED := Color("9bb0c7")
-const DANGER := Color("e05a4f")
-const OK := Color("5dce8a")
-const HP := Color("d4544a")
-const MANA := Color("3aa0e0")
+const BG := Color("12110f")
+const PANEL := Color("1b1a17")
+const PANEL_ALT := Color("24221d")
+const COBALT := Color("7eb7c9")
+const COBALT_DIM := Color("4d6d78")
+const AMBER := Color("d7b56d")
+const TEXT := Color("ece6d8")
+const MUTED := Color("9a9284")
+const DANGER := Color("c45a4a")
+const OK := Color("7dae78")
+const HP := Color("c45a4a")
+const MANA := Color("5aa0c4")
 const STAMINA := Color("d4b04a")
+const IRON := Color("8a6840")
+const BRONZE := Color("b08958")
 
 
 static func apply_theme(root: Control) -> void:
@@ -25,34 +27,58 @@ static func build_theme() -> Theme:
 	var font := ThemeDB.fallback_font
 	theme.default_font = font
 	theme.default_font_size = 14
-
 	theme.set_color("font_color", "Label", TEXT)
-	theme.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.55))
+	theme.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.6))
 	theme.set_constant("shadow_offset_x", "Label", 1)
 	theme.set_constant("shadow_offset_y", "Label", 1)
-
-	theme.set_stylebox("panel", "PanelContainer", panel_box(PANEL, COBALT_DIM, 1, 6))
-	theme.set_stylebox("normal", "Button", button_box(Color("1a2c46"), COBALT_DIM))
-	theme.set_stylebox("hover", "Button", button_box(Color("234066"), COBALT))
-	theme.set_stylebox("pressed", "Button", button_box(Color("2d5688"), AMBER))
-	theme.set_stylebox("disabled", "Button", button_box(Color("1a2230"), Color("334155")))
-	theme.set_stylebox("focus", "Button", button_box(Color("234066"), AMBER, 2))
+	theme.set_stylebox("panel", "PanelContainer", frame_box("res://assets/ui/ui_panel_9.png", 40, 28))
+	theme.set_stylebox("normal", "Button", frame_box("res://assets/ui/ui_button.png", 14, 10))
+	theme.set_stylebox("hover", "Button", frame_box("res://assets/ui/ui_slot_hot.png", 12, 10))
+	theme.set_stylebox("pressed", "Button", frame_box("res://assets/ui/ui_tab_on.png", 16, 8))
+	theme.set_stylebox("disabled", "Button", frame_box("res://assets/ui/ui_button.png", 14, 10))
+	theme.set_stylebox("focus", "Button", frame_box("res://assets/ui/ui_slot_hot.png", 12, 10))
 	theme.set_color("font_color", "Button", TEXT)
 	theme.set_color("font_hover_color", "Button", Color.WHITE)
 	theme.set_color("font_pressed_color", "Button", AMBER)
-	theme.set_color("font_disabled_color", "Button", Color("6b7c90"))
+	theme.set_color("font_disabled_color", "Button", Color("6b655c"))
 	theme.set_color("font_focus_color", "Button", AMBER)
-
-	theme.set_stylebox("normal", "LineEdit", panel_box(Color("0d1626"), COBALT_DIM, 1, 5))
-	theme.set_stylebox("focus", "LineEdit", panel_box(Color("0d1626"), AMBER, 1, 5))
+	theme.set_stylebox("normal", "LineEdit", panel_box(Color("141310"), IRON, 1, 3))
+	theme.set_stylebox("focus", "LineEdit", panel_box(Color("141310"), AMBER, 1, 3))
 	theme.set_color("font_color", "LineEdit", TEXT)
 	theme.set_color("caret_color", "LineEdit", AMBER)
 	theme.set_color("font_placeholder_color", "LineEdit", MUTED)
-
-	theme.set_stylebox("background", "ProgressBar", panel_box(Color("0a101a"), Color("243044"), 1, 3))
-	theme.set_stylebox("fill", "ProgressBar", panel_box(COBALT, COBALT, 0, 3))
+	theme.set_stylebox("background", "ProgressBar", panel_box(Color("0e0d0b"), Color("2a2722"), 1, 2))
+	theme.set_stylebox("fill", "ProgressBar", panel_box(COBALT, COBALT, 0, 2))
 	theme.set_stylebox("panel", "ScrollContainer", panel_box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 0))
 	return theme
+
+
+static func frame_box(path: String, margin: int, content: int) -> StyleBoxTexture:
+	var box := StyleBoxTexture.new()
+	box.texture = load(path)
+	box.texture_margin_left = margin
+	box.texture_margin_right = margin
+	box.texture_margin_top = margin
+	box.texture_margin_bottom = margin
+	box.content_margin_left = content
+	box.content_margin_right = content
+	box.content_margin_top = content
+	box.content_margin_bottom = content
+	return box
+
+
+static func frame_box_xy(path: String, mx: int, my: int, content: int) -> StyleBoxTexture:
+	var box := StyleBoxTexture.new()
+	box.texture = load(path)
+	box.texture_margin_left = mx
+	box.texture_margin_right = mx
+	box.texture_margin_top = my
+	box.texture_margin_bottom = my
+	box.content_margin_left = content
+	box.content_margin_right = content
+	box.content_margin_top = maxi(6, content - 4)
+	box.content_margin_bottom = maxi(6, content - 4)
+	return box
 
 
 static func panel_box(bg: Color, border: Color, border_w: int, radius: int) -> StyleBoxFlat:
@@ -61,19 +87,19 @@ static func panel_box(bg: Color, border: Color, border_w: int, radius: int) -> S
 	box.border_color = border
 	box.set_border_width_all(border_w)
 	box.set_corner_radius_all(radius)
-	box.content_margin_left = 8
-	box.content_margin_right = 8
-	box.content_margin_top = 6
-	box.content_margin_bottom = 6
+	box.content_margin_left = 6
+	box.content_margin_right = 6
+	box.content_margin_top = 4
+	box.content_margin_bottom = 4
 	return box
 
 
 static func button_box(bg: Color, border: Color, border_w: int = 1) -> StyleBoxFlat:
-	var box := panel_box(bg, border, border_w, 5)
-	box.content_margin_left = 8
-	box.content_margin_right = 8
-	box.content_margin_top = 6
-	box.content_margin_bottom = 6
+	var box := panel_box(bg, border, border_w, 3)
+	box.content_margin_left = 6
+	box.content_margin_right = 6
+	box.content_margin_top = 4
+	box.content_margin_bottom = 4
 	return box
 
 
@@ -85,22 +111,55 @@ static func full_rect(node: Control) -> void:
 	node.offset_bottom = 0
 
 
-static func backdrop(parent: Control, art_key: String, dim: float = 0.45) -> TextureRect:
-	var tex := TextureRect.new()
-	full_rect(tex)
-	tex.texture = load(GameData.art_path(art_key))
-	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(tex)
-	var shimmer := tex.create_tween().set_loops()
-	shimmer.tween_property(tex, "modulate", Color(0.86, 0.94, 1.08, 1), 1.6)
-	shimmer.tween_property(tex, "modulate", Color(1.05, 0.96, 0.88, 1), 1.6)
+static func tiled_backdrop(parent: Control, tile_key: String = "station_deck") -> void:
+	var tex: Texture2D = load(GameData.tile_path(tile_key))
+	var holder := Control.new()
+	full_rect(holder)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(holder)
+	var tile := 64
+	var cols := 22
+	var rows := 13
+	for y in rows:
+		for x in cols:
+			var rect := TextureRect.new()
+			rect.texture = tex
+			rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			rect.stretch_mode = TextureRect.STRETCH_SCALE
+			rect.position = Vector2(x * tile, y * tile)
+			rect.size = Vector2(tile, tile)
+			rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			rect.modulate = Color(0.55, 0.52, 0.48)
+			holder.add_child(rect)
 	var shade := ColorRect.new()
 	full_rect(shade)
-	shade.color = Color(0.03, 0.05, 0.09, dim)
+	shade.color = Color(0.04, 0.035, 0.03, 0.45)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(shade)
+
+
+static func sprite_rect(sprite_key: String, min_size: Vector2 = Vector2(120, 180)) -> Control:
+	var wrap := Control.new()
+	wrap.custom_minimum_size = min_size
+	wrap.size = min_size
+	wrap.clip_contents = true
+	wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var tex := TextureRect.new()
+	tex.texture = load(GameData.sprite_path(sprite_key))
+	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	full_rect(tex)
+	wrap.add_child(tex)
+	return wrap
+
+
+static func icon_rect(path: String, min_size: Vector2 = Vector2(36, 36)) -> TextureRect:
+	var tex := TextureRect.new()
+	tex.texture = load(path)
+	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tex.custom_minimum_size = min_size
 	return tex
 
 
@@ -132,16 +191,10 @@ static func wide_button(text: String, min_h: float = 34.0) -> Button:
 
 static func panel() -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", panel_box(PANEL, COBALT_DIM, 1, 6))
+	p.add_theme_stylebox_override("panel", frame_box("res://assets/ui/ui_panel_9.png", 40, 22))
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return p
-
-
-static func hug(panel_node: PanelContainer) -> PanelContainer:
-	panel_node.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	panel_node.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return panel_node
 
 
 static func vbox(sep: int = 6) -> VBoxContainer:
@@ -174,38 +227,13 @@ static func bar(fill: Color, height: float = 10.0) -> ProgressBar:
 	p.show_percentage = false
 	p.custom_minimum_size = Vector2(92, height)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var fill_box := panel_box(fill, fill, 0, 3)
+	var fill_box := panel_box(fill, fill, 0, 2)
 	fill_box.content_margin_left = 0
 	fill_box.content_margin_right = 0
 	fill_box.content_margin_top = 0
 	fill_box.content_margin_bottom = 0
 	p.add_theme_stylebox_override("fill", fill_box)
 	return p
-
-
-static func art_rect(art_key: String, min_size: Vector2 = Vector2(120, 72)) -> TextureRect:
-	var tex := TextureRect.new()
-	tex.texture = load(GameData.art_path(art_key))
-	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	tex.custom_minimum_size = min_size
-	tex.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var tw := tex.create_tween().set_loops()
-	tw.tween_property(tex, "modulate", Color(0.9, 0.97, 1.08, 1), 1.4)
-	tw.tween_property(tex, "modulate", Color(1.06, 0.97, 0.9, 1), 1.4)
-	return tex
-
-
-static func scroll(child: Control, max_h: float = 280.0) -> ScrollContainer:
-	var s := ScrollContainer.new()
-	s.custom_minimum_size = Vector2(0, 0)
-	s.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	child.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	s.add_child(child)
-	s.set_meta("max_h", max_h)
-	return s
 
 
 static func focus_first(root: Node) -> void:

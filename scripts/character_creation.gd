@@ -1,128 +1,148 @@
 extends Control
 
 var name_edit: LineEdit
-var selected: Array[String] = []
-var skill_buttons: Dictionary = {}
-var preview_box: HBoxContainer
+var origin_id: String = "electromancer"
+var origin_cards: Dictionary = {}
 var status_label: Label
 var enter_btn: Button
 
 
 func _ready() -> void:
 	UIKit.full_rect(self)
-	UIKit.backdrop(self, "night_spaceport", 0.62)
-	var root := UIKit.hbox(8)
-	add_child(UIKit.margin(root, 10))
+	UIKit.tiled_backdrop(self, "interior_floor")
+	var root := UIKit.vbox(8)
+	add_child(UIKit.margin(root, 12))
+	root.add_child(UIKit.label("CHOOSE AN ORIGIN", 20, UIKit.AMBER, HORIZONTAL_ALIGNMENT_CENTER))
+	root.add_child(UIKit.label("Each origin sets attributes, opens ability trees, and issues a starting kit.", 12, UIKit.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 
-	var left := UIKit.panel()
-	left.custom_minimum_size = Vector2(236, 0)
-	left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	root.add_child(left)
-	var left_v := UIKit.vbox(6)
-	left.add_child(left_v)
-	left_v.add_child(UIKit.label("CHARACTER CREATION", 16, UIKit.AMBER, HORIZONTAL_ALIGNMENT_CENTER))
-	left_v.add_child(UIKit.art_rect("char_creation_spacer", Vector2(220, 280)))
+	var name_row := UIKit.hbox(8)
+	name_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	root.add_child(name_row)
+	var name_lab := UIKit.label("Spacer name", 13, UIKit.COBALT, HORIZONTAL_ALIGNMENT_RIGHT, false)
+	name_lab.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	name_lab.custom_minimum_size = Vector2(110, 0)
+	name_row.add_child(name_lab)
 	name_edit = LineEdit.new()
 	name_edit.placeholder_text = "Spacer name"
 	name_edit.max_length = 24
-	name_edit.custom_minimum_size = Vector2(220, 32)
-	left_v.add_child(name_edit)
+	name_edit.custom_minimum_size = Vector2(240, 32)
+	name_edit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	name_row.add_child(name_edit)
 
-	var right := UIKit.vbox(6)
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root.add_child(right)
-	right.add_child(UIKit.label("CHOOSE EXACTLY 2 STARTING SKILLS  (50.0 EACH)", 16, UIKit.AMBER))
-	right.add_child(UIKit.label("100.0 max per skill  ·  700.0 total  ·  gains slow toward Grandmaster", 12, UIKit.MUTED))
+	var cards := UIKit.hbox(8)
+	cards.alignment = BoxContainer.ALIGNMENT_CENTER
+	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(cards)
+	for oid in Stoneshard.ORIGIN_ORDER:
+		var card := _origin_card(str(oid))
+		origin_cards[str(oid)] = card
+		cards.add_child(card)
 
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	right.add_child(grid)
-	for skill in GameData.SKILLS:
-		var btn := UIKit.wide_button("%s  (0.0)" % skill, 32)
-		btn.toggle_mode = true
-		btn.pressed.connect(_toggle_skill.bind(skill))
-		skill_buttons[skill] = btn
-		grid.add_child(btn)
+	status_label = UIKit.label("", 12, UIKit.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	root.add_child(status_label)
 
-	var preview_panel := UIKit.panel()
-	preview_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	preview_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	right.add_child(preview_panel)
-	var preview_v := UIKit.vbox(4)
-	preview_panel.add_child(preview_v)
-	preview_v.add_child(UIKit.label("STARTER KIT", 13, UIKit.COBALT))
-	preview_box = UIKit.hbox(6)
-	preview_v.add_child(preview_box)
-
-	status_label = UIKit.label("Select two skills to assemble your kit.", 12, UIKit.MUTED)
-	right.add_child(status_label)
-
-	var actions := UIKit.hbox(6)
-	right.add_child(actions)
+	var actions := UIKit.hbox(8)
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	root.add_child(actions)
 	var back := UIKit.button("Back", 34)
 	back.pressed.connect(_back)
 	actions.add_child(back)
 	enter_btn = UIKit.button("ENTER SPACE STATION", 34)
-	enter_btn.disabled = true
 	enter_btn.pressed.connect(_enter)
 	actions.add_child(enter_btn)
-	_refresh_preview()
+	_pick("electromancer")
 	name_edit.grab_focus()
 
 
-func _toggle_skill(skill: String) -> void:
-	var btn: Button = skill_buttons[skill]
-	if selected.has(skill):
-		selected.erase(skill)
-		btn.button_pressed = false
-	else:
-		if selected.size() >= 2:
-			btn.button_pressed = false
-			status_label.text = "Exactly two starting skills. Deselect one first."
-			return
-		selected.append(skill)
-		btn.button_pressed = true
-	_refresh_preview()
+func _origin_card(oid: String) -> PanelContainer:
+	var data: Dictionary = Stoneshard.origin(oid)
+	var card := UIKit.panel()
+	card.custom_minimum_size = Vector2(228, 470)
+	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var col := UIKit.vbox(4)
+	card.add_child(col)
+	var portrait := TextureRect.new()
+	portrait.texture = load("res://assets/ui/origin_%s.png" % oid)
+	portrait.custom_minimum_size = Vector2(150, 168)
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(portrait)
+	col.add_child(UIKit.label(str(data.get("name", oid)), 15, UIKit.AMBER, HORIZONTAL_ALIGNMENT_CENTER, false))
+	var blurb := UIKit.label(str(data.get("blurb", "")), 11, UIKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	blurb.custom_minimum_size = Vector2(190, 52)
+	col.add_child(blurb)
+	var attrs: Dictionary = data.get("attributes", {})
+	for attr in Stoneshard.ATTRIBUTES:
+		col.add_child(_attr_bar(str(attr), int(attrs.get(attr, 10))))
+	var trees := UIKit.hbox(4)
+	trees.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(trees)
+	for tree_id in data.get("trees", []):
+		var emblem := TextureRect.new()
+		emblem.texture = load("res://assets/ui/emblem_%s.png" % str(tree_id))
+		emblem.custom_minimum_size = Vector2(32, 32)
+		emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		emblem.tooltip_text = str(Stoneshard.tree(str(tree_id)).get("name", tree_id))
+		trees.add_child(emblem)
+	var kit := UIKit.hbox(3)
+	kit.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(kit)
+	var seen: Dictionary = {}
+	for item_id in data.get("kit", []):
+		if seen.has(str(item_id)):
+			continue
+		seen[str(item_id)] = true
+		var icon := TextureRect.new()
+		icon.texture = load(GameData.item_icon_path(str(item_id)))
+		icon.custom_minimum_size = Vector2(26, 26)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.tooltip_text = GameData.item_name(str(item_id))
+		kit.add_child(icon)
+	var pick := UIKit.wide_button("Select", 28)
+	pick.pressed.connect(_pick.bind(oid))
+	col.add_child(pick)
+	card.set_meta("pick", pick)
+	return card
 
 
-func _refresh_preview() -> void:
-	for child in preview_box.get_children():
-		child.queue_free()
-	for skill in GameData.SKILLS:
-		var btn: Button = skill_buttons[skill]
-		var on := selected.has(skill)
-		btn.text = "%s  (%s)" % [skill, "50.0" if on else "0.0"]
-	var kit: Array = ["Worn Spacer Tunic", "3 Med-Stims", "50 CR"]
-	if selected.size() == 2:
-		var ids: Array = GameData.starter_kit_for(selected)
-		kit.clear()
-		var counts: Dictionary = {}
-		for item_id in ids:
-			counts[item_id] = int(counts.get(item_id, 0)) + 1
-		for item_id in counts.keys():
-			var qty := int(counts[item_id])
-			var label := GameData.item_name(str(item_id))
-			kit.append("%s%s" % [label, " x%d" % qty if qty > 1 else ""])
-		kit.append("50 CR")
-		enter_btn.disabled = false
-		status_label.text = "Kit locked to %s and %s." % [selected[0], selected[1]]
-	else:
-		enter_btn.disabled = true
-		status_label.text = "Select exactly 2 starting skills."
-	for entry in kit:
-		var chip := UIKit.panel()
-		var lab := UIKit.label(str(entry), 12, UIKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
-		lab.autowrap_mode = TextServer.AUTOWRAP_OFF
-		chip.add_child(lab)
-		preview_box.add_child(chip)
+func _attr_bar(attr: String, value: int) -> Control:
+	var line := UIKit.hbox(4)
+	var icon := TextureRect.new()
+	icon.texture = load("res://assets/ui/attr_%s.png" % attr.substr(0, 3))
+	icon.custom_minimum_size = Vector2(18, 18)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	line.add_child(icon)
+	line.add_child(UIKit.label(str(Stoneshard.ATTR_LABELS[attr]).substr(0, 3), 10, UIKit.MUTED, HORIZONTAL_ALIGNMENT_LEFT, false))
+	var bar := ProgressBar.new()
+	bar.min_value = 0
+	bar.max_value = 15
+	bar.value = value
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(90, 8)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(bar)
+	line.add_child(UIKit.label("%d" % value, 10, UIKit.TEXT, HORIZONTAL_ALIGNMENT_RIGHT, false))
+	return line
+
+
+func _pick(oid: String) -> void:
+	origin_id = oid
+	for key in origin_cards.keys():
+		var card: PanelContainer = origin_cards[key]
+		var selected := str(key) == origin_id
+		card.modulate = Color.WHITE if selected else Color(0.72, 0.70, 0.66)
+		var pick: Button = card.get_meta("pick")
+		pick.text = "Selected" if selected else "Select"
+	status_label.text = "Level 1  ·  2 Ability Points  ·  0 Stat Points"
+	enter_btn.disabled = false
 
 
 func _enter() -> void:
-	if selected.size() != 2:
-		return
-	GameState.new_campaign(name_edit.text, selected)
+	GameState.new_campaign(name_edit.text, origin_id)
 	SaveManager.save_game()
 	get_tree().get_first_node_in_group("main").show_free_roam()
 
@@ -131,9 +151,10 @@ func _back() -> void:
 	get_tree().get_first_node_in_group("main").show_title()
 
 
-func debug_create(p_name: String, skills: Array) -> void:
+func debug_create(p_name: String, origin: Variant = "electromancer") -> void:
 	name_edit.text = p_name
-	selected.clear()
-	for skill in skills:
-		_toggle_skill(str(skill))
+	if typeof(origin) == TYPE_STRING:
+		_pick(str(origin))
+	elif typeof(origin) == TYPE_ARRAY:
+		_pick("electromancer")
 	_enter()
