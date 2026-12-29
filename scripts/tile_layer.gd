@@ -19,6 +19,7 @@ var hover_cursor: AnimatedSprite2D
 var intent_marks: Array = []
 var intent_tiles: Array = []
 var wall_fronts: Array = []
+var station_side_faces: Array = []
 var station_open_id: String = ""
 
 
@@ -35,6 +36,7 @@ func build(p_map: GameMap) -> void:
 	overlay_sprites.clear()
 	lava_sprites.clear()
 	wall_fronts.clear()
+	station_side_faces.clear()
 	cache.clear()
 	visible_tiles.clear()
 	explored.clear()
@@ -188,6 +190,19 @@ func _build_tile(tile: Vector2i) -> void:
 		east.z_index = -16
 		add_child(east)
 		overlay_sprites[Vector2i(tile.x + 2000, tile.y)] = east
+	if game_map.zone_id == "station" and _casts_wall_shadow(tile + Vector2i(1, 0)):
+		var west := _sprite(_tex(GameData.vfx_path("wall_shadow_east")), origin + Vector2(Grid.TILE * 0.28, 0), Vector2(Grid.TILE * 0.72, Grid.TILE))
+		west.flip_h = true
+		west.modulate = Color(1, 1, 1, 0.95)
+		west.z_index = -16
+		add_child(west)
+		overlay_sprites[Vector2i(tile.x + 3000, tile.y)] = west
+	if game_map.zone_id == "station" and _casts_wall_shadow(tile + Vector2i(0, 1)):
+		var north := _sprite(_tex(GameData.vfx_path("wall_shadow_south")), origin + Vector2(0, Grid.TILE * 0.45), Vector2(Grid.TILE, Grid.TILE * 0.55))
+		north.flip_v = true
+		north.z_index = -16
+		add_child(north)
+		overlay_sprites[Vector2i(tile.x, tile.y + 4000)] = north
 
 
 func _build_wall(tile: Vector2i, kind: String, origin: Vector2) -> void:
@@ -203,6 +218,13 @@ func _build_wall(tile: Vector2i, kind: String, origin: Vector2) -> void:
 	if (faces_south or faces_north) and not game_map.building_tiles.has(tile):
 		var front := _make_wall_front(tile, kind, faces_south)
 		wall_fronts.append(front)
+	elif game_map.zone_id == "station" and not game_map.building_tiles.has(tile):
+		var faces_west := tile.x > 0 and not game_map.is_wall(tile + Vector2i(-1, 0))
+		var faces_east := tile.x + 1 < game_map.width and not game_map.is_wall(tile + Vector2i(1, 0))
+		if faces_west or faces_east:
+			var side := _make_wall_side(tile, kind, faces_west)
+			add_child(side)
+			station_side_faces.append(side)
 
 
 func set_station_interior_view(building_id: String) -> void:
@@ -232,8 +254,12 @@ func apply_visibility(visible: Dictionary, explored: Dictionary) -> void:
 		_modulate_tile(tile, wall_sprites[key])
 	for key in overlay_sprites.keys():
 		var tile: Vector2i = key
-		if tile.y >= 1000:
+		if tile.y >= 4000:
+			tile = Vector2i(tile.x, tile.y - 4000)
+		elif tile.y >= 1000:
 			tile = Vector2i(tile.x, tile.y - 1000)
+		elif tile.x >= 3000:
+			tile = Vector2i(tile.x - 3000, tile.y)
 		elif tile.x >= 2000:
 			tile = Vector2i(tile.x - 2000, tile.y)
 		_modulate_tile(tile, overlay_sprites[key])
@@ -242,6 +268,11 @@ func apply_visibility(visible: Dictionary, explored: Dictionary) -> void:
 			continue
 		var wall_tile: Vector2i = front.get_meta("wall_tile", Vector2i.ZERO)
 		_modulate_tile(wall_tile, front)
+	for side in station_side_faces:
+		if side == null or not is_instance_valid(side):
+			continue
+		var side_tile: Vector2i = side.get_meta("wall_tile", Vector2i.ZERO)
+		_modulate_tile(side_tile, side)
 
 
 func is_visible_tile(tile: Vector2i) -> bool:
@@ -265,6 +296,48 @@ func _make_wall_front(tile: Vector2i, kind: String, faces_south: bool) -> Node2D
 	front.position = Vector2(-Grid.TILE * 0.5, -front_h if faces_south else -Grid.TILE * 0.35)
 	holder.add_child(front)
 	holder.set_meta("front_sprite", front)
+	return holder
+
+
+func _make_wall_side(tile: Vector2i, kind: String, faces_west: bool) -> Node2D:
+	# East and west hull runs need a 3/4 face. A flat top reads as floor beside the viewport.
+	var holder := Node2D.new()
+	holder.position = Vector2(tile.x * Grid.TILE + Grid.TILE * 0.5, float((tile.y + 1) * Grid.TILE))
+	holder.z_index = -11
+	holder.set_meta("wall_tile", tile)
+	var face := Sprite2D.new()
+	face.texture = _tex(_wall_front_path(kind, tile))
+	face.centered = false
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	face.flip_h = not faces_west
+	# One tile of face per wall tile, so the cap, ribs, and base trim stay readable.
+	var face_h := float(Grid.TILE)
+	if face.texture:
+		face.scale = Vector2(float(Grid.TILE) / float(face.texture.get_width()), face_h / float(face.texture.get_height()))
+	face.position = Vector2(-Grid.TILE * 0.5, -face_h)
+	holder.add_child(face)
+	# Cap lip and base trim on the deck-facing edge, plus a shadow line on the floor side.
+	var lip := ColorRect.new()
+	lip.color = Color(0.48, 0.52, 0.58, 1)
+	lip.size = Vector2(6, face_h)
+	lip.position = Vector2((-Grid.TILE * 0.5) if faces_west else (Grid.TILE * 0.5 - 6), -face_h)
+	holder.add_child(lip)
+	var cap := ColorRect.new()
+	cap.color = Color(0.34, 0.38, 0.44, 1)
+	cap.size = Vector2(Grid.TILE, 8)
+	cap.position = Vector2(-Grid.TILE * 0.5, -face_h)
+	holder.add_child(cap)
+	var cap_hi := ColorRect.new()
+	cap_hi.color = Color(0.52, 0.56, 0.62, 1)
+	cap_hi.size = Vector2(Grid.TILE, 2)
+	cap_hi.position = Vector2(-Grid.TILE * 0.5, -face_h)
+	holder.add_child(cap_hi)
+	var base := ColorRect.new()
+	base.color = Color(0.06, 0.07, 0.09, 1)
+	base.size = Vector2(Grid.TILE, 8)
+	base.position = Vector2(-Grid.TILE * 0.5, -8)
+	holder.add_child(base)
+	holder.set_meta("front_sprite", face)
 	return holder
 
 
@@ -413,7 +486,7 @@ func _erase_tile_visuals(tile: Vector2i) -> void:
 		if is_instance_valid(wall):
 			wall.queue_free()
 		wall_sprites.erase(tile)
-	for key in [tile, Vector2i(tile.x, tile.y + 1000), Vector2i(tile.x + 2000, tile.y)]:
+	for key in [tile, Vector2i(tile.x, tile.y + 1000), Vector2i(tile.x + 2000, tile.y), Vector2i(tile.x + 3000, tile.y), Vector2i(tile.x, tile.y + 4000)]:
 		if overlay_sprites.has(key):
 			var overlay: Node = overlay_sprites[key]
 			if is_instance_valid(overlay):
@@ -461,7 +534,7 @@ func _station_floor_texture(tile: Vector2i) -> Texture2D:
 func _station_clean_index(tile: Vector2i, zone: String, roll: int) -> int:
 	# Occasional vents, hatches, and repair patches break the repeat.
 	# Walking streets lean on worn plates; open deck stays mixed.
-	var pick := roll % 17
+	var pick := _station_hash(tile) % 29
 	if zone == "street":
 		if pick == 0:
 			return 4
@@ -469,12 +542,15 @@ func _station_clean_index(tile: Vector2i, zone: String, roll: int) -> int:
 			return 5
 		if pick == 2:
 			return 6
-		if _station_walking_path(tile) and pick <= 7:
+		if _station_walking_path(tile) and pick <= 8:
 			return 3 if pick % 2 == 0 else 1
 		var street_pool := [0, 1, 2, 7, 8, 1, 3]
-		return street_pool[roll % street_pool.size()]
+		return street_pool[_station_hash(tile + Vector2i(5, 2)) % street_pool.size()]
 	if zone == "plaza":
-		return 1 if pick <= 2 else 0
+		# Sparse, irregular hatches. A linear hash used to stripe them across the plaza.
+		if pick == 0 and _station_cluster(tile) > 0.42:
+			return 1
+		return 0
 	if zone == "hangar":
 		return 1 if pick <= 2 else (2 if pick <= 5 else 0)
 	if zone == "alley":
@@ -501,9 +577,9 @@ func _station_rust_tile(tile: Vector2i) -> bool:
 	var h := absi(tile.x * 374761 + tile.y * 668265 + (tile.x * 17 + tile.y * 31))
 	var near_wear := _near_wall(tile) or _near_station_drain(tile)
 	if near_wear:
-		return cluster > 0.52 and h % 4 != 0
+		return cluster > 0.55 and h % 4 != 0
 	# Sparse seam rust inland, still clustered rather than a checker.
-	return cluster > 0.76 and h % 9 == 0
+	return cluster > 0.78 and h % 9 == 0
 
 
 func _station_rust_intensity(tile: Vector2i) -> int:
@@ -569,6 +645,12 @@ func _wall_top_path(kind: String, tile: Vector2i = Vector2i.ZERO) -> String:
 	if kind.begins_with("zuno"):
 		return "res://assets/tiles/zuno_wall_top.png"
 	return _station_wall_variant("res://assets/environments/station/walls/station_wall_top", tile)
+
+
+func _station_hash(tile: Vector2i) -> int:
+	var h := tile.x * 374761393 + tile.y * 668265263 + tile.x * tile.y * 1274126177
+	h = (h ^ (h >> 13)) * 1274126177
+	return absi(h)
 
 
 func _station_cluster(tile: Vector2i) -> float:

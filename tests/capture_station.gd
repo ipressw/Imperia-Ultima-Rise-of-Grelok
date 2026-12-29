@@ -52,6 +52,22 @@ func _run() -> void:
 	await _settle()
 	await _shot("station_viewport_plaza.png")
 
+	var hangar_spots: Array[Vector2i] = [Vector2i(5, 62), Vector2i(4, 62), Vector2i(6, 58), Vector2i(5, 64)]
+	for spot in hangar_spots:
+		roam.debug_warp(spot)
+		if roam.player_tile == spot:
+			break
+	print("hangar viewport tile ", roam.player_tile)
+	roam.debug_reveal_map()
+	roam.dialogue.hide_dialogue()
+	if roam.hud and roam.hud.log_panel:
+		roam.hud.log_panel.visible = false
+	await _settle()
+	roam.dialogue.hide_dialogue()
+	await _shot("station_hangar_viewport.png")
+	if roam.hud and roam.hud.log_panel:
+		roam.hud.log_panel.visible = true
+
 	roam.debug_warp(Vector2i(6, 23))
 	roam.debug_reveal_map()
 	roam.dialogue.hide_dialogue()
