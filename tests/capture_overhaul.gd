@@ -29,16 +29,29 @@ func _run() -> void:
 	await _settle()
 	await _shot("19_character_stats.png")
 
+	GameState.unequip_slot("main_hand")
 	roam.hud.show_inventory()
 	await _settle()
-	if roam.hud.has_method("_show_tip"):
-		roam.hud._show_tip(roam.hud._item_tip("arc_wand"))
+	if roam.hud.has_method("_show_item_tip"):
+		roam.hud._show_item_tip("arc_wand")
+	await _settle()
+	roam.hud.tooltip.position = Vector2(360, 230)
+	if roam.hud.has_method("_resize_tip"):
+		roam.hud._resize_tip()
 	await _settle()
 	await _shot("20_inventory_tooltip.png")
 
 	roam.hud.ability_tab = "magic"
 	roam.hud.selected_tree = "electromancy"
+	roam.hud.selected_ability = "electromancy_1"
 	roam.hud.show_abilities()
+	await _settle()
+	if roam.hud.has_method("_show_ability_tip"):
+		roam.hud._show_ability_tip("electromancy_1")
+	await _settle()
+	roam.hud.tooltip.position = Vector2(24, 160)
+	if roam.hud.has_method("_resize_tip"):
+		roam.hud._resize_tip()
 	await _settle()
 	await _shot("21_abilities_tree.png")
 

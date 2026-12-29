@@ -1423,6 +1423,9 @@ func ensure_placements() -> void:
 		var size: Vector2i = Stoneshard.footprint(item_id)
 		var px := int(place.get("x", 0))
 		var py := int(place.get("y", 0))
+		if int(place.get("w", 0)) != size.x or int(place.get("h", 0)) != size.y:
+			rebuild_placements()
+			return
 		if px < 0 or py < 0 or px + size.x > Stoneshard.GRID_W or py + size.y > Stoneshard.GRID_H:
 			rebuild_placements()
 			return
