@@ -34,8 +34,13 @@ func _ready() -> void:
 	host.add_child(col)
 	title_label = UIKit.label("Dialogue", 16, UIKit.AMBER)
 	col.add_child(title_label)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(440, 520)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(scroll)
 	body = UIKit.vbox(5)
-	col.add_child(body)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(body)
 	var close := UIKit.wide_button("Close", 32)
 	close.pressed.connect(hide_dialogue)
 	col.add_child(close)

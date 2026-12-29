@@ -6,6 +6,7 @@ signal skill_gained(skill: String, amount: float, new_value: float)
 
 var has_campaign: bool = false
 var spacer_name: String = "Spacer"
+var player_sprite: String = "imperial_knight"
 var skills: Dictionary = {}
 var hp: float = 100.0
 var mana: float = 50.0
@@ -107,6 +108,7 @@ func new_campaign(p_name: String, starting_skills: Array) -> void:
 	_reset_equipment()
 	for skill in starting_skills:
 		skills[str(skill)] = GameData.STARTING_SKILL
+	player_sprite = GameData.player_sprite_for(starting_skills)
 	credits = 50
 	inventory.clear()
 	bank_credits = 0
@@ -154,6 +156,7 @@ func to_dict() -> Dictionary:
 	return {
 		"has_campaign": has_campaign,
 		"spacer_name": spacer_name,
+		"player_sprite": player_sprite,
 		"skills": skills.duplicate(true),
 		"hp": hp,
 		"mana": mana,
@@ -208,10 +211,17 @@ func to_dict() -> Dictionary:
 func from_dict(data: Dictionary) -> void:
 	has_campaign = bool(data.get("has_campaign", false))
 	spacer_name = str(data.get("spacer_name", "Spacer"))
+	player_sprite = str(data.get("player_sprite", ""))
 	_reset_skills()
 	var saved_skills: Dictionary = data.get("skills", {})
 	for skill in GameData.SKILLS:
 		skills[skill] = clampf(float(saved_skills.get(skill, 0.0)), 0.0, GameData.SKILL_CAP)
+	if player_sprite.is_empty():
+		var chosen: Array = []
+		for skill in GameData.SKILLS:
+			if float(skills.get(skill, 0.0)) >= GameData.STARTING_SKILL:
+				chosen.append(skill)
+		player_sprite = GameData.player_sprite_for(chosen)
 	hp = float(data.get("hp", 100.0))
 	mana = float(data.get("mana", 50.0))
 	stamina = float(data.get("stamina", 80.0))

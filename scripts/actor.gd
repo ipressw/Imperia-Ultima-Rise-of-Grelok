@@ -165,7 +165,10 @@ func walk_to(world_pos: Vector2, duration: float = 0.16) -> void:
 
 func play_attack(target: Vector2) -> void:
 	face_toward(target - position)
-	await _play_once("attack")
+	var swing := "attack"
+	if anim and anim.sprite_frames and not anim.sprite_frames.has_animation("attack") and anim.sprite_frames.has_animation("cast"):
+		swing = "cast"
+	await _play_once(swing)
 	var dir := (target - position).normalized()
 	var start := position
 	var tw := create_tween()

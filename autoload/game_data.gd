@@ -87,6 +87,10 @@ const CHAR_SPRITES := {
 	"arena_rookie": "res://assets/sprites/characters/arena_rookie.png",
 	"sallet_duelist": "res://assets/sprites/characters/sallet_duelist.png",
 	"nightport_ace": "res://assets/sprites/characters/nightport_ace.png",
+	"player_electromancer": "res://assets/sprites/characters/player_electromancer.png",
+	"player_marksman": "res://assets/sprites/characters/player_marksman.png",
+	"player_engineer": "res://assets/sprites/characters/player_engineer.png",
+	"player_stealth": "res://assets/sprites/characters/player_stealth.png",
 }
 
 const CREATURE_SPRITES := {
@@ -172,6 +176,10 @@ const SPRITEFRAMES := {
 	"zuno_citadel_gate": "res://assets/spriteframes/zuno_citadel_gate.tres",
 	"tactical_tile_cursors": "res://assets/spriteframes/tactical_tile_cursors.tres",
 	"status_effect_icons": "res://assets/spriteframes/status_effect_icons.tres",
+	"player_electromancer": "res://assets/spriteframes/player_electromancer.tres",
+	"player_marksman": "res://assets/spriteframes/player_marksman.tres",
+	"player_engineer": "res://assets/spriteframes/player_engineer.tres",
+	"player_stealth": "res://assets/spriteframes/player_stealth.tres",
 }
 
 const ITEM_ICONS := {
@@ -227,6 +235,16 @@ const WEAPON_ICONS := {
 	"scoped_rifle": "res://assets/icons/weapons/scoped_rifle.png",
 	"molten_pickaxe": "res://assets/icons/weapons/molten_pickaxe.png",
 	"curved_dagger": "res://assets/icons/weapons/curved_dagger.png",
+	"voltaic_halberd": "res://assets/icons/weapons/voltaic_halberd.png",
+	"imperial_repeating_carbine": "res://assets/icons/weapons/imperial_repeating_carbine.png",
+	"scrap_flak_cannon": "res://assets/icons/weapons/scrap_flak_cannon.png",
+	"heavy_arc_hammer": "res://assets/icons/weapons/heavy_arc_hammer.png",
+	"frontier_boarding_axe": "res://assets/icons/weapons/frontier_boarding_axe.png",
+	"twin_coil_arc_pistol": "res://assets/icons/weapons/twin_coil_arc_pistol.png",
+	"zuno_slag_greatsword": "res://assets/icons/weapons/zuno_slag_greatsword.png",
+	"sallet_officers_sabre": "res://assets/icons/weapons/sallet_officers_sabre.png",
+	"plasma_torch_lance": "res://assets/icons/weapons/plasma_torch_lance.png",
+	"scavenger_harpoon_crossbow": "res://assets/icons/weapons/scavenger_harpoon_crossbow.png",
 }
 
 const ARMOR_ICONS := {
@@ -527,6 +545,56 @@ const ITEMS := {
 		"damage": 24, "defense": 0, "weight": "light", "price": 1760, "range": 3, "icon": "cobalt_arc_staff",
 		"desc": "Command-issue staff tuned to cobalt arc harmonics.",
 	},
+	"frontier_boarding_axe": {
+		"name": "Frontier Boarding Axe", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"damage": 14, "defense": 0, "weight": "medium", "price": 88, "range": 1, "icon": "frontier_boarding_axe",
+		"desc": "Short haft and a hooked bit. Made for hatch fights.",
+	},
+	"heavy_arc_hammer": {
+		"name": "Heavy Arc Hammer", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"damage": 16, "defense": 0, "weight": "heavy", "price": 150, "range": 1, "icon": "heavy_arc_hammer",
+		"desc": "Shop hammer with a live coil in the head.",
+	},
+	"imperial_repeating_carbine": {
+		"name": "Imperial Repeating Carbine", "slot": "weapon", "equip": "main_hand", "weapon_class": "blaster",
+		"damage": 17, "defense": 0, "weight": "medium", "price": 210, "range": 6, "icon": "imperial_repeating_carbine",
+		"desc": "Station-issue repeater. Steady fire down a corridor.",
+	},
+	"plasma_torch_lance": {
+		"name": "Plasma Torch Lance", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"damage": 15, "defense": 0, "weight": "medium", "price": 145, "range": 2, "icon": "plasma_torch_lance",
+		"desc": "Cutting lance that reaches one tile past a normal swing.",
+	},
+	"sallet_officers_sabre": {
+		"name": "Sallet Officer's Sabre", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"damage": 15, "defense": 0, "weight": "light", "price": 130, "range": 1, "icon": "sallet_officers_sabre",
+		"desc": "Arena officer's blade. Light, balanced, and prize-won.",
+	},
+	"scavenger_harpoon_crossbow": {
+		"name": "Scavenger Harpoon Crossbow", "slot": "weapon", "equip": "main_hand", "weapon_class": "blaster",
+		"damage": 15, "defense": 0, "weight": "medium", "price": 110, "range": 6, "icon": "scavenger_harpoon_crossbow",
+		"desc": "Cable-fed harpoon bow used to pin canyon salvage.",
+	},
+	"scrap_flak_cannon": {
+		"name": "Scrap Flak Cannon", "slot": "weapon", "equip": "main_hand", "weapon_class": "blaster",
+		"damage": 19, "defense": 0, "weight": "heavy", "price": 230, "range": 3, "icon": "scrap_flak_cannon",
+		"desc": "Short-range flak tube welded from hangar scrap.",
+	},
+	"twin_coil_arc_pistol": {
+		"name": "Twin-Coil Arc Pistol", "slot": "weapon", "equip": "main_hand", "weapon_class": "wand",
+		"damage": 13, "defense": 0, "weight": "light", "price": 95, "range": 5, "icon": "twin_coil_arc_pistol",
+		"desc": "Sidearm with paired coils. Channels electromancy.",
+	},
+	"voltaic_halberd": {
+		"name": "Voltaic Halberd", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"damage": 16, "defense": 0, "weight": "medium", "price": 175, "range": 2, "icon": "voltaic_halberd",
+		"desc": "Long polearm that carries a voltaic edge.",
+	},
+	"zuno_slag_greatsword": {
+		"name": "Zuno Slag Greatsword", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"damage": 19, "defense": 0, "weight": "heavy", "price": 250, "range": 1, "icon": "zuno_slag_greatsword",
+		"desc": "Citadel greatsword quenched in Zuno slag.",
+	},
 }
 
 const ABILITIES := {
@@ -627,6 +695,8 @@ const VENDORS := {
 		"stock": [
 			"serrated_blade", "arc_baton", "wrench_hammer", "steam_cleaver", "curved_dagger",
 			"revolver_pistol", "sawed_off_shotgun", "crossbow", "scoped_rifle", "molten_pickaxe",
+			"frontier_boarding_axe", "imperial_repeating_carbine", "scavenger_harpoon_crossbow",
+			"scrap_flak_cannon", "plasma_torch_lance", "voltaic_halberd", "heavy_arc_hammer",
 		],
 	},
 	"armor": {
@@ -639,7 +709,7 @@ const VENDORS := {
 	},
 	"electromancy": {
 		"name": "Electromancy Vendor",
-		"stock": ["arc_wand", "arc_staff", "arc_baton", "mana_cell", "cobalt_staff"],
+		"stock": ["arc_wand", "arc_staff", "arc_baton", "twin_coil_arc_pistol", "mana_cell", "cobalt_staff"],
 	},
 	"medtech": {
 		"name": "Med-Tech & Supplies",
@@ -811,6 +881,21 @@ func ability_icon_path(id: String) -> String:
 	if WEAPON_ICONS.has(icon):
 		return str(WEAPON_ICONS[icon])
 	return str(ABILITY_ICONS["shockwave_ring"])
+
+
+func player_sprite_for(skills: Array) -> String:
+	var chosen: Dictionary = {}
+	for skill in skills:
+		chosen[str(skill)] = true
+	if chosen.has("Electromancy"):
+		return "player_electromancer"
+	if chosen.has("Marksmanship"):
+		return "player_marksman"
+	if chosen.has("Cyber-Engineering"):
+		return "player_engineer"
+	if chosen.has("Stealth & Recon") or chosen.has("Arc-Blades"):
+		return "player_stealth"
+	return "imperial_knight"
 
 
 func spriteframes_path(kind: String) -> String:

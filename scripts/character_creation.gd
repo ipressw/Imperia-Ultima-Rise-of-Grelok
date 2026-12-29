@@ -6,6 +6,7 @@ var skill_buttons: Dictionary = {}
 var preview_box: HBoxContainer
 var status_label: Label
 var enter_btn: Button
+var portrait_wrap: Control
 
 
 func _ready() -> void:
@@ -21,7 +22,8 @@ func _ready() -> void:
 	var left_v := UIKit.vbox(6)
 	left.add_child(left_v)
 	left_v.add_child(UIKit.label("CHARACTER CREATION", 16, UIKit.AMBER, HORIZONTAL_ALIGNMENT_CENTER))
-	left_v.add_child(UIKit.sprite_rect("imperial_knight", Vector2(180, 240)))
+	portrait_wrap = UIKit.sprite_rect("imperial_knight", Vector2(180, 240))
+	left_v.add_child(portrait_wrap)
 	name_edit = LineEdit.new()
 	name_edit.placeholder_text = "Spacer name"
 	name_edit.max_length = 24
@@ -88,6 +90,7 @@ func _toggle_skill(skill: String) -> void:
 
 
 func _refresh_preview() -> void:
+	_refresh_portrait()
 	for child in preview_box.get_children():
 		child.queue_free()
 	for skill in GameData.SKILLS:
@@ -118,6 +121,13 @@ func _refresh_preview() -> void:
 		lab.autowrap_mode = TextServer.AUTOWRAP_OFF
 		chip.add_child(lab)
 		preview_box.add_child(chip)
+
+
+func _refresh_portrait() -> void:
+	if portrait_wrap == null or portrait_wrap.get_child_count() == 0:
+		return
+	var tex: TextureRect = portrait_wrap.get_child(0)
+	tex.texture = load(GameData.sprite_path(GameData.player_sprite_for(selected)))
 
 
 func _enter() -> void:

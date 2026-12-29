@@ -127,7 +127,7 @@ func _build_ui() -> void:
 func _spawn_player() -> void:
 	player_actor = ActorSprite.new()
 	actors_layer.add_child(player_actor)
-	player_actor.setup("imperial_knight", GameData.HUMANOID_HEIGHT)
+	player_actor.setup(GameState.player_sprite if GameState.player_sprite != "" else "imperial_knight", GameData.HUMANOID_HEIGHT)
 	player_tile = game_map.spawn
 	if GameState.player_tx > 0 or GameState.player_ty > 0:
 		var saved := Vector2i(GameState.player_tx, GameState.player_ty)
@@ -653,9 +653,16 @@ func _kill_enemy(foe: Dictionary) -> void:
 	_check_encounter_clear(encounter)
 	if arena_id != "" and encounter.begins_with("arena"):
 		GameState.credits += arena_wager * 2
-		_set_status("Arena victory. Wager paid %d CR." % (arena_wager * 2))
+		if arena_id in ["arena_duelist", "arena_ace"] and GameState.count_item("sallet_officers_sabre") <= 0:
+			GameState.add_item("sallet_officers_sabre")
+			_set_status("Arena victory. Wager paid %d CR. Officer's sabre awarded." % (arena_wager * 2))
+		else:
+			_set_status("Arena victory. Wager paid %d CR." % (arena_wager * 2))
 		arena_id = ""
 		arena_wager = 0
+	elif game_map.zone_id == "zuno" and randf() < 0.22:
+		GameState.add_item("zuno_slag_greatsword")
+		_set_status("Zuno slag greatsword recovered.")
 	GameState.changed.emit()
 
 
