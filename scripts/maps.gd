@@ -291,8 +291,10 @@ func _build_station() -> void:
 	# Extra sheds and parked hulls close the empty bay so the overview reads as a working dock.
 	_stamp_hangar_shed("hangar_shed_west_north", Vector2i(8, 57), Vector2i(8, 3))
 	_stamp_facade("hangar_blast_door", "res://assets/environments/station/props/hangar_blast_door.png", Vector2i(40, 69), Vector2i(16, 1), 0.92, 340.0)
-	_stamp_facade("hangar_viewport", "res://assets/environments/station/props/hull_viewport.png", Vector2i(2, 60), Vector2i(1, 5), 6.2, 220.0)
-	_stamp_facade("plaza_viewport", "res://assets/environments/station/props/hull_viewport.png", Vector2i(93, 20), Vector2i(1, 7), 8.2, 280.0)
+	_stamp_facade("hangar_viewport", "res://assets/environments/station/props/hull_viewport.png", Vector2i(2, 60), Vector2i(1, 5), 1.0, 140.0)
+	_seat_hull_viewport(0.0, float(3 * 64))
+	_stamp_facade("plaza_viewport", "res://assets/environments/station/props/hull_viewport.png", Vector2i(93, 20), Vector2i(1, 7), 1.0, 140.0)
+	_seat_hull_viewport(float(93 * 64), float(width * 64))
 	# Both sit on the north hangar lip, and spawn is just south of the ramp, so the beam and hull fit the first screen.
 	_stamp_gantry(Vector2i(22, 54), Vector2i(21, 5))
 	_stamp_hull("docked_shuttle", "res://assets/environments/station/props/docked_shuttle.png", Vector2i(28, 54), Vector2i(12, 5), 1.08, 275.0)
@@ -647,6 +649,17 @@ func _hab_sprite(n: int, origin: Vector2i) -> String:
 		"res://assets/environments/station/buildings/hab_bronze.png",
 	]
 	return sprites[n % 3]
+
+
+func _seat_hull_viewport(hull_left: float, hull_right: float) -> void:
+	if buildings.is_empty():
+		return
+	var facade: Dictionary = buildings[buildings.size() - 1]
+	facade["hull_fit"] = true
+	facade["hull_left"] = hull_left
+	facade["hull_right"] = hull_right
+	facade["hull_pad"] = 12.0
+	buildings[buildings.size() - 1] = facade
 
 
 func _stamp_facade(id: String, sprite: String, origin: Vector2i, size: Vector2i, width_scale: float, max_height: float) -> void:

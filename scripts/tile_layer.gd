@@ -431,22 +431,57 @@ func _station_floor_texture(tile: Vector2i) -> Texture2D:
 	if zone == "street" and game_map.building_tiles.has(tile):
 		zone = _neighbor_zone(tile)
 	var prefix := "res://assets/environments/station/floors/station_deck_tile_"
-	var count := 12
+	var clean_count := 9
+	var rust_index := 9
+	var rust_span := 3
 	match zone:
 		"plaza":
 			prefix = "res://assets/environments/station/floors/plaza_plate_"
-			count = 4
+			clean_count = 3
+			rust_index = 3
+			rust_span = 1
 		"hangar":
 			prefix = "res://assets/environments/station/floors/hangar_plate_"
-			count = 4
+			clean_count = 3
+			rust_index = 3
+			rust_span = 1
 		"alley":
 			prefix = "res://assets/environments/station/floors/alley_grate_"
-			count = 4
+			clean_count = 3
+			rust_index = 3
+			rust_span = 1
 		"poor":
 			prefix = "res://assets/environments/station/floors/poor_plate_"
-			count = 4
-	var idx := absi(tile.x * 73856093 + tile.y * 19349663 + zone.hash()) % count
-	return _tex("%s%d.png" % [prefix, idx])
+			clean_count = 3
+			rust_index = 3
+			rust_span = 1
+	var roll := absi(tile.x * 73856093 + tile.y * 19349663 + zone.hash())
+	if _station_rust_tile(tile):
+		var rust_idx := rust_index + (roll % rust_span)
+		return _tex("%s%d.png" % [prefix, rust_idx])
+	return _tex("%s%d.png" % [prefix, roll % clean_count])
+
+
+func _station_rust_tile(tile: Vector2i) -> bool:
+	# Rust stays a minority, and only where wear collects: walls, seams, and drains.
+	var near_wear := _near_wall(tile) or _near_station_drain(tile)
+	if not near_wear:
+		return false
+	var h := absi(tile.x * 374761 + tile.y * 668265 + (tile.x * 17 + tile.y * 31))
+	return h % 5 == 2
+
+
+func _near_station_drain(tile: Vector2i) -> bool:
+	var zone := str(game_map.floor_zone.get(tile, ""))
+	if zone == "alley":
+		return true
+	if zone == "hangar" and (_near_wall(tile) or _hangar_stripe(tile)):
+		return true
+	for offset in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var other := str(game_map.floor_zone.get(tile + offset, ""))
+		if other == "alley":
+			return true
+	return false
 
 
 func _neighbor_zone(tile: Vector2i) -> String:

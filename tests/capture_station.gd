@@ -64,6 +64,40 @@ func _run() -> void:
 	await _settle()
 	await _shot("station_bank.png")
 
+	# Close-up of wall-side deck plating, where sparse rust collects.
+	var rust_spots: Array[Vector2i] = [Vector2i(20, 52), Vector2i(25, 52), Vector2i(15, 52), Vector2i(3, 33)]
+	for spot in rust_spots:
+		roam.debug_warp(spot)
+		if roam.player_tile == spot:
+			break
+	print("floor close-up tile ", roam.player_tile)
+	roam.debug_reveal_map()
+	roam.dialogue.hide_dialogue()
+	roam.hud.visible = false
+	if roam.status_label:
+		roam.status_label.visible = false
+		var hud_layer: Node = roam.status_label.get_parent()
+		if hud_layer:
+			hud_layer.visible = false
+	if roam.threat_label:
+		roam.threat_label.visible = false
+	if roam.turn_label:
+		roam.turn_label.visible = false
+	roam.camera.zoom = Vector2(2.8, 2.8)
+	await _settle()
+	await _shot("station_floor_rust.png")
+	roam.camera.zoom = Vector2(1.0, 1.0)
+	roam.hud.visible = true
+	if roam.status_label:
+		roam.status_label.visible = true
+		var hud_layer: Node = roam.status_label.get_parent()
+		if hud_layer:
+			hud_layer.visible = true
+	if roam.threat_label:
+		roam.threat_label.visible = true
+	if roam.turn_label:
+		roam.turn_label.visible = true
+
 	roam.debug_overview()
 	await _settle()
 	await _settle()
