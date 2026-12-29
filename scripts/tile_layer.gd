@@ -15,6 +15,9 @@ var visible_tiles: Dictionary = {}
 var explored: Dictionary = {}
 var hover: Vector2i = Vector2i(-1, -1)
 var hover_rect: ColorRect
+var hover_cursor: AnimatedSprite2D
+var intent_marks: Array = []
+var intent_tiles: Array = []
 var wall_fronts: Array = []
 
 
@@ -39,25 +42,52 @@ func build(p_map: GameMap) -> void:
 		for x in game_map.width:
 			var tile := Vector2i(x, y)
 			_build_tile(tile)
-	hover_rect = ColorRect.new()
-	hover_rect.size = Vector2(Grid.TILE, Grid.TILE)
-	hover_rect.color = Color(1, 0.9, 0.4, 0.16)
-	hover_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hover_rect.visible = false
-	hover_rect.z_index = 2
-	add_child(hover_rect)
+	hover_cursor = AnimatedSprite2D.new()
+	hover_cursor.sprite_frames = load("res://assets/spriteframes/tactical_tile_cursors.tres")
+	hover_cursor.centered = true
+	hover_cursor.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	hover_cursor.visible = false
+	hover_cursor.z_as_relative = false
+	hover_cursor.z_index = 12
+	add_child(hover_cursor)
 	refresh_fow()
 
 
-func set_hover(tile: Vector2i) -> void:
+func set_hover(tile: Vector2i, kind: String = "move") -> void:
 	hover = tile
-	if hover_rect == null:
+	if hover_cursor == null:
 		return
 	if game_map != null and game_map.in_bounds(tile):
-		hover_rect.visible = true
-		hover_rect.position = Vector2(tile.x * Grid.TILE, tile.y * Grid.TILE)
+		hover_cursor.visible = true
+		hover_cursor.position = Grid.tile_to_world(tile)
+		if hover_cursor.sprite_frames and hover_cursor.sprite_frames.has_animation(kind):
+			hover_cursor.animation = kind
+			hover_cursor.frame = 0
 	else:
-		hover_rect.visible = false
+		hover_cursor.visible = false
+
+
+func set_intent_tiles(tiles_in: Array) -> void:
+	if tiles_in == intent_tiles:
+		return
+	intent_tiles = tiles_in.duplicate()
+	for mark in intent_marks:
+		if is_instance_valid(mark):
+			mark.queue_free()
+	intent_marks.clear()
+	var frames: SpriteFrames = load("res://assets/spriteframes/tactical_tile_cursors.tres")
+	for tile in tiles_in:
+		var mark := AnimatedSprite2D.new()
+		mark.sprite_frames = frames
+		mark.centered = true
+		mark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		mark.position = Grid.tile_to_world(tile)
+		mark.animation = "enemy_intent"
+		mark.frame = 0
+		mark.z_as_relative = false
+		mark.z_index = 11
+		add_child(mark)
+		intent_marks.append(mark)
 
 
 func compute_vision(origin: Vector2i, radius: int) -> void:
@@ -104,6 +134,10 @@ func _build_tile(tile: Vector2i) -> void:
 		_build_wall(tile, kind, origin)
 		return
 	var floor_tex := _floor_texture(kind, tile)
+	if game_map.zone_id == "station" and tile == Vector2i(25, 17):
+		floor_tex = _tex("res://assets/tiles/station_plaza_medallion_tile.png")
+	elif game_map.zone_id == "station" and _hangar_stripe(tile):
+		floor_tex = _tex("res://assets/tiles/hangar_warning_stripe_tile.png")
 	if kind == "zuno_volcanic" and _near_lava(tile):
 		floor_tex = _tex("res://assets/tiles/zuno_lava_shore_tile.png")
 	elif kind == "arid_frontier" and _near_wall(tile) and absi(tile.x * 17 + tile.y * 31) % 2 == 0:
@@ -271,6 +305,14 @@ func _wall_top_path(kind: String) -> String:
 	if kind.begins_with("zuno"):
 		return "res://assets/tiles/zuno_wall_top.png"
 	return "res://assets/tiles/station_wall_top.png"
+
+
+func _hangar_stripe(tile: Vector2i) -> bool:
+	if tile.y == 14 and tile.x >= 34 and tile.x <= 49:
+		return true
+	if tile.x == 34 and tile.y >= 2 and tile.y <= 14:
+		return true
+	return game_map.doors.has(tile) and tile.x >= 31
 
 
 func _near_lava(tile: Vector2i) -> bool:

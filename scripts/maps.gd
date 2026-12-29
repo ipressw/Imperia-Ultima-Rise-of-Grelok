@@ -381,6 +381,9 @@ func _build_zuno() -> void:
 	_carve(20, 3, 29, 10, true)
 	_wall_rect_border(20, 3, 29, 10)
 	_door(Vector2i(24, 10))
+	_prop("zuno_citadel_gate", Vector2i(24, 10), false)
+	_prop("zuno_obsidian_pillar", Vector2i(22, 4), true)
+	_prop("zuno_obsidian_pillar", Vector2i(26, 4), true)
 	spawn = Vector2i(24, 34)
 	portals[Vector2i(24, 36)] = {"zone": "station", "spawn": Vector2i(41, 6), "shuttle": true}
 	_npc("zuno_scout", Vector2i(22, 32))

@@ -38,17 +38,26 @@ func setup(p_kind: String, ship: bool = false) -> void:
 		anim.centered = true
 		anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var frame_h := 256.0
-		if anim.sprite_frames and anim.sprite_frames.has_animation("default"):
-			var frame_tex: Texture2D = anim.sprite_frames.get_frame_texture("default", 0)
+		var start_anim := _first_anim()
+		if anim.sprite_frames and start_anim != "":
+			var frame_tex: Texture2D = anim.sprite_frames.get_frame_texture(start_anim, 0)
 			if frame_tex:
 				frame_h = float(frame_tex.get_height())
+		if kind == "zuno_citadel_gate":
+			target_h = 96.0
 		var s := target_h / maxf(frame_h, 1.0)
 		_base_scale = Vector2(s, s)
 		anim.scale = _base_scale
-		anim.offset = Vector2(0, -(frame_h * 0.5 - 4.0))
+		var baseline := 188.0 if kind == "zuno_citadel_gate" else frame_h - 4.0
+		anim.offset = Vector2(0, frame_h * 0.5 - baseline)
 		anim.position = Vector2(0, _foot_y)
 		add_child(anim)
-		anim.play("default")
+		if kind == "zuno_citadel_gate":
+			anim.animation = "open"
+			anim.frame = 0
+			anim.stop()
+		elif start_anim != "":
+			anim.play(start_anim)
 		sprite = null
 	else:
 		sprite = Sprite2D.new()
@@ -78,6 +87,21 @@ func setup(p_kind: String, ship: bool = false) -> void:
 	particles.emitting = false
 	add_child(particles)
 	_configure()
+
+
+func _first_anim() -> String:
+	if anim == null or anim.sprite_frames == null:
+		return ""
+	for anim_name in ["default", "burn", "pulse", "open"]:
+		if anim.sprite_frames.has_animation(anim_name):
+			return anim_name
+	return ""
+
+
+func play_gate(opening: bool) -> void:
+	if anim == null or kind != "zuno_citadel_gate":
+		return
+	anim.play("open" if opening else "close")
 
 
 func _configure() -> void:

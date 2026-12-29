@@ -220,7 +220,9 @@ func _process(_delta: float) -> void:
 	_update_floaters(_delta)
 	if tiles:
 		var mouse_tile := Grid.world_to_tile(get_global_mouse_position())
-		tiles.set_hover(mouse_tile)
+		tiles.set_hover(mouse_tile, _hover_kind(mouse_tile))
+		_refresh_enemy_intent()
+		_update_citadel_gate()
 	_refresh_threat()
 	if turn_label:
 		turn_label.text = "%s  ·  Turn %d" % [GameData.ZONE_TITLES.get(game_map.zone_id, game_map.zone_id), GameState.world_turn]
@@ -477,6 +479,8 @@ func _resolve_ability(ability_id: String, tile: Vector2i) -> void:
 			var foe := _enemy_at(tile)
 			if not foe.is_empty():
 				foe["daze"] = 1
+				if foe["actor"] and foe["actor"].has_method("play_dazed"):
+					foe["actor"].play_dazed()
 		"shadow_cloak":
 			GameState.cloak_turns = 4
 			_set_status("Shadow cloak settles.")
@@ -520,6 +524,8 @@ func _ability_knockback(tile: Vector2i) -> void:
 	else:
 		foe["daze"] = 2
 		_hurt_enemy(foe, 8.0, false)
+		if foe["actor"] and foe["actor"].has_method("play_dazed"):
+			foe["actor"].play_dazed()
 		_float("Slam!", foe["actor"].position, UIKit.AMBER)
 
 
@@ -602,6 +608,8 @@ func _ability_knock_ring() -> void:
 				foe["actor"].position = Grid.tile_to_world(dest)
 			else:
 				foe["daze"] = 2
+				if foe["actor"] and foe["actor"].has_method("play_dazed"):
+					foe["actor"].play_dazed()
 				_hurt_enemy(foe, 6.0, false)
 
 
@@ -729,6 +737,8 @@ func _enemy_turns() -> void:
 			continue
 		if int(foe.get("daze", 0)) > 0:
 			foe["daze"] = int(foe["daze"]) - 1
+			if foe["actor"] and foe["actor"].has_method("play_dazed"):
+				foe["actor"].play_dazed()
 			continue
 		_update_awareness(foe)
 		var state := str(foe.get("state", "unaware"))
@@ -794,7 +804,8 @@ func _enemy_attack(foe: Dictionary) -> void:
 	if foe["actor"] and not instant:
 		if bool(foe["stats"].get("caster", false)):
 			foe["actor"].play_cast()
-			_spawn_fx("arc_beam" if str(foe["stats"].get("sprite", "")) != "brute_hexer" else "void_vortex", foe["actor"].position, player_actor.position)
+			var bolt := "grelok_dark_bolt" if str(foe["stats"].get("sprite", "")) == "warlord_grelok" else ("arc_beam" if str(foe["stats"].get("sprite", "")) != "brute_hexer" else "void_vortex")
+			_spawn_fx(bolt, foe["actor"].position, player_actor.position)
 		else:
 			foe["actor"].play_attack(player_actor.position)
 			_spawn_fx("slash", foe["actor"].position, player_actor.position)
@@ -1120,6 +1131,50 @@ func _spawn_map_lights() -> void:
 			lava_light.texture_scale = 1.2
 			lava_light.position = Grid.tile_to_world(tile)
 			add_child(lava_light)
+
+
+func _hover_kind(tile: Vector2i) -> String:
+	if pending_ability != "":
+		return "spell_target"
+	var foe := _enemy_at(tile)
+	if not foe.is_empty() and Grid.chebyshev(player_tile, tile) <= GameState.weapon_range():
+		return "attack"
+	if _npc_at(tile) != null or _interactable_at(tile):
+		return "interact"
+	return "move"
+
+
+func _refresh_enemy_intent() -> void:
+	if tiles == null:
+		return
+	var marks: Array = []
+	for foe in enemies:
+		if not bool(foe.get("alive", false)):
+			continue
+		if str(foe.get("state", "")) != "hostile":
+			continue
+		var reach := int(foe["stats"].get("attack_range", 1))
+		if Grid.chebyshev(foe["tile"], player_tile) <= reach:
+			marks.append(player_tile)
+	tiles.set_intent_tiles(marks)
+
+
+func _update_citadel_gate() -> void:
+	if game_map.zone_id != "zuno":
+		return
+	for prop in props:
+		if str(prop.get("data", {}).get("kind", "")) != "zuno_citadel_gate":
+			continue
+		var node: PropNode = prop.get("node")
+		if node == null:
+			continue
+		var near := Grid.chebyshev(player_tile, prop["tile"]) <= 2
+		if near and not bool(prop.get("opened", false)):
+			prop["opened"] = true
+			node.play_gate(true)
+		elif not near and bool(prop.get("opened", false)):
+			prop["opened"] = false
+			node.play_gate(false)
 
 
 func _spawn_fx(kind: String, origin: Vector2, target: Vector2) -> void:

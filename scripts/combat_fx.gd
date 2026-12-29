@@ -25,6 +25,25 @@ func burst(p_kind: String, origin: Vector2, target: Vector2) -> void:
 	particles.spread = 180.0
 	particles.gravity = Vector2(0, 20)
 	add_child(particles)
+	var vfx_path := "res://assets/spriteframes/vfx_%s.tres" % kind
+	if ResourceLoader.exists(vfx_path):
+		var anim := AnimatedSprite2D.new()
+		anim.sprite_frames = load(vfx_path)
+		anim.centered = true
+		anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var ground := kind in ["frost_spikes", "shadow_cloak"]
+		anim.offset = Vector2(0, -119) if ground else Vector2.ZERO
+		var place := target if kind not in ["energy_shield", "shadow_cloak"] else origin
+		anim.position = to_local(place) if place != Vector2.ZERO else Vector2.ZERO
+		if ground:
+			anim.position.y += 24.0
+		var dir := target - origin
+		if dir.length() > 0.1 and kind in ["arc_beam", "flame_jet", "chain_lightning", "grelok_dark_bolt"]:
+			anim.rotation = dir.angle()
+			anim.position = to_local(origin.lerp(target, 0.55))
+		add_child(anim)
+		anim.play("default")
+		_life = 0.7 if kind == "acid_cloud" else 0.45
 	if kind in ["slash", "chain_lightning", "arc_beam", "electromancy"]:
 		var sprite := Sprite2D.new()
 		sprite.texture = load(GameData.vfx_path("slash_arc" if kind == "slash" else "electro_bolt"))
@@ -75,8 +94,8 @@ func _process(delta: float) -> void:
 	_t += delta
 	var a := clampf(1.0 - _t / _life, 0.0, 1.0)
 	for child in get_children():
-		if child is Sprite2D:
-			child.modulate.a = a
+		if child is Sprite2D or child is AnimatedSprite2D:
+			child.modulate.a = a if kind != "acid_cloud" else 1.0
 	queue_redraw()
 
 

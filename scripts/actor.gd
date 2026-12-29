@@ -177,7 +177,7 @@ func play_attack(target: Vector2) -> void:
 
 
 func play_cast() -> void:
-	await _play_once("attack")
+	await _play_once("cast" if anim and anim.sprite_frames and anim.sprite_frames.has_animation("cast") else "attack")
 	var target_node: CanvasItem = anim if anim else body
 	if target_node:
 		var tw := create_tween()
@@ -224,6 +224,10 @@ func show_damage(amount: int, crit: bool = false) -> void:
 	tw.tween_property(label, "position:y", label.position.y - 22.0, 0.55)
 	tw.parallel().tween_property(label, "modulate:a", 0.0, 0.55)
 	tw.tween_callback(label.queue_free)
+
+
+func play_dazed() -> void:
+	_play_anim("dazed" if anim and anim.sprite_frames and anim.sprite_frames.has_animation("dazed") else "idle")
 
 
 func _play_anim(anim_name: String) -> void:

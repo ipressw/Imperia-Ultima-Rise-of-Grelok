@@ -23,6 +23,7 @@ var hotbar_buttons: Array = []
 var loadout_label: Label
 var body_buttons: Dictionary = {}
 var injury_doll: TextureRect
+var status_row: HBoxContainer
 var treat_row: HBoxContainer
 var tooltip: Label
 
@@ -99,6 +100,8 @@ func _build() -> void:
 	vitals_v.add_child(hp_bar)
 	vitals_v.add_child(mana_label)
 	vitals_v.add_child(mana_bar)
+	status_row = UIKit.hbox(2)
+	vitals_v.add_child(status_row)
 	treat_row = UIKit.hbox(2)
 	vitals_v.add_child(treat_row)
 	_treat_btn("Bandage", "bandage")
@@ -202,6 +205,42 @@ func _treat_btn(label: String, item_id: String) -> void:
 	treat_row.add_child(btn)
 
 
+func _refresh_status_icons() -> void:
+	if status_row == null:
+		return
+	for child in status_row.get_children():
+		child.queue_free()
+	var frames: SpriteFrames = load("res://assets/spriteframes/status_effect_icons.tres")
+	var active: Array[String] = []
+	if GameState.is_bleeding():
+		active.append("bleeding")
+	if GameState.daze > 0:
+		active.append("dazed")
+	if GameState.shock > 0:
+		active.append("shocked")
+	if GameState.pain > 0.0:
+		active.append("pain")
+	if GameState.cloak_turns > 0:
+		active.append("shadow_cloak")
+	if GameState.shield_turns > 0:
+		active.append("shield_ward")
+	for buff in GameState.buffs:
+		var buff_id := str(buff.get("id", ""))
+		if buff_id == "lounge_rest":
+			active.append("cantina_calm")
+		elif buff_id == "apartment_rest":
+			active.append("rested_quarters")
+	for effect in active:
+		if frames == null or not frames.has_animation(effect):
+			continue
+		var icon := TextureRect.new()
+		icon.texture = frames.get_frame_texture(effect, 0)
+		icon.custom_minimum_size = Vector2(18, 18)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		status_row.add_child(icon)
+
+
 func _refresh_injury_doll() -> void:
 	if injury_doll == null:
 		return
@@ -273,6 +312,7 @@ func refresh() -> void:
 	credit_label.text = "%s  %d CR" % [GameState.spacer_name, GameState.credits]
 	loadout_label.text = "II" if GameState.active_loadout == 1 else "I"
 	_refresh_injury_doll()
+	_refresh_status_icons()
 	for part in body_buttons.keys():
 		var btn: Button = body_buttons[part]
 		btn.modulate = Color(1, 1, 1, 0.18) if GameState.selected_part == part else Color(1, 1, 1, 0.02)

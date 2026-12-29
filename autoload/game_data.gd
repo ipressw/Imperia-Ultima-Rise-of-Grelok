@@ -84,6 +84,9 @@ const CHAR_SPRITES := {
 	"spacer_explorer": "res://assets/sprites/characters/spacer_explorer.png",
 	"blind_scribe": "res://assets/sprites/characters/blind_scribe.png",
 	"shipwright_wrench": "res://assets/sprites/characters/shipwright_wrench.png",
+	"arena_rookie": "res://assets/sprites/characters/arena_rookie.png",
+	"sallet_duelist": "res://assets/sprites/characters/sallet_duelist.png",
+	"nightport_ace": "res://assets/sprites/characters/nightport_ace.png",
 }
 
 const CREATURE_SPRITES := {
@@ -102,13 +105,13 @@ const CREATURE_SPRITES := {
 }
 
 const PROP_SPRITES := {
-	"arc_coil_tower": "res://assets/sprites/props/arc_coil_tower.png",
+	"arc_coil_tower": "res://assets/sprites/props/arc_coil_tower_sheet.png",
 	"barrel_pallet": "res://assets/sprites/props/barrel_pallet.png",
 	"brass_orrery": "res://assets/sprites/props/brass_orrery.png",
 	"bunk_bed": "res://assets/sprites/props/bunk_bed.png",
 	"control_console": "res://assets/sprites/props/control_console.png",
 	"crystal_cryotank": "res://assets/sprites/props/crystal_cryotank.png",
-	"forge_brazier": "res://assets/sprites/props/forge_brazier.png",
+	"forge_brazier": "res://assets/sprites/props/forge_brazier_sheet.png",
 	"fuel_crate": "res://assets/sprites/props/fuel_crate.png",
 	"gothic_shrine": "res://assets/sprites/props/gothic_shrine.png",
 	"holo_pedestal": "res://assets/sprites/props/holo_pedestal.png",
@@ -138,6 +141,8 @@ const PROP_SPRITES := {
 	"zuno_obsidian_altar": "res://assets/sprites/props/zuno_obsidian_altar_sheet.png",
 	"zuno_lava_bridge": "res://assets/sprites/props/zuno_lava_bridge_sheet.png",
 	"zuno_ash_fumarole": "res://assets/sprites/props/zuno_ash_fumarole_sheet.png",
+	"zuno_citadel_gate": "res://assets/sprites/props/zuno_citadel_gate_sheet.png",
+	"zuno_obsidian_pillar": "res://assets/sprites/props/zuno_obsidian_pillar_sheet.png",
 }
 
 const SPRITEFRAMES := {
@@ -158,6 +163,15 @@ const SPRITEFRAMES := {
 	"zuno_obsidian_altar": "res://assets/spriteframes/zuno_obsidian_altar.tres",
 	"zuno_lava_bridge": "res://assets/spriteframes/zuno_lava_bridge.tres",
 	"zuno_ash_fumarole": "res://assets/spriteframes/zuno_ash_fumarole.tres",
+	"arena_rookie": "res://assets/spriteframes/arena_rookie.tres",
+	"sallet_duelist": "res://assets/spriteframes/sallet_duelist.tres",
+	"nightport_ace": "res://assets/spriteframes/nightport_ace.tres",
+	"forge_brazier": "res://assets/spriteframes/forge_brazier.tres",
+	"arc_coil_tower": "res://assets/spriteframes/arc_coil_tower.tres",
+	"zuno_obsidian_pillar": "res://assets/spriteframes/zuno_obsidian_pillar.tres",
+	"zuno_citadel_gate": "res://assets/spriteframes/zuno_citadel_gate.tres",
+	"tactical_tile_cursors": "res://assets/spriteframes/tactical_tile_cursors.tres",
+	"status_effect_icons": "res://assets/spriteframes/status_effect_icons.tres",
 }
 
 const ITEM_ICONS := {
@@ -169,6 +183,11 @@ const ITEM_ICONS := {
 	"mana_cell": "res://assets/icons/items/mana_cell.png",
 	"cobalt_arc_staff": "res://assets/icons/weapons/cobalt_arc_staff.png",
 	"siegebreaker_cleaver": "res://assets/icons/weapons/siegebreaker_cleaver.png",
+	"scrap_metal": "res://assets/icons/items/scrap_metal.png",
+	"energy_core": "res://assets/icons/items/energy_core.png",
+	"field_repair_kit": "res://assets/icons/items/field_repair_kit.png",
+	"nav_slate": "res://assets/icons/items/nav_slate.png",
+	"traders_ledger": "res://assets/icons/items/traders_ledger.png",
 }
 
 const SHIP_SPRITES := {
@@ -475,27 +494,27 @@ const ITEMS := {
 	},
 	"scrap_metal": {
 		"name": "Scrap Metal", "slot": "material", "equip": "", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 6, "icon": "wrench_hammer",
+		"damage": 0, "defense": 0, "weight": "light", "price": 6, "icon": "scrap_metal",
 		"desc": "Frontier scrap. Vendors pay a few credits.",
 	},
 	"energy_core": {
 		"name": "Energy Core", "slot": "material", "equip": "", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 22, "icon": "auto_turret",
+		"damage": 0, "defense": 0, "weight": "light", "price": 22, "icon": "energy_core",
 		"desc": "Warm salvaged core. Command bounties ask for these.",
 	},
 	"field_repair_kit": {
 		"name": "Field Repair Kit", "slot": "misc", "equip": "", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 25, "icon": "wrench_hammer",
+		"damage": 0, "defense": 0, "weight": "light", "price": 25, "icon": "field_repair_kit",
 		"desc": "Solder, tape, and a prayer. Used by Cyber-Engineering.",
 	},
 	"nav_slate": {
 		"name": "Nav-Slate", "slot": "misc", "equip": "", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 25, "icon": "crossbow",
+		"damage": 0, "defense": 0, "weight": "light", "price": 25, "icon": "nav_slate",
 		"desc": "A cracked astrogation slate with one working constellation.",
 	},
 	"traders_ledger": {
 		"name": "Trader's Ledger", "slot": "misc", "equip": "", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 25, "icon": "glow_backpack",
+		"damage": 0, "defense": 0, "weight": "light", "price": 25, "icon": "traders_ledger",
 		"desc": "Columns of debts, favors, and bazaar prices.",
 	},
 	"siegebreaker_axe": {
@@ -709,15 +728,15 @@ const ENEMIES := {
 	},
 	"arena_rookie": {
 		"name": "Arena Rookie", "hp": 42, "damage": 9, "speed": 11, "credits": 0,
-		"xp_skill": "Tactics & Defense", "sprite": "brute_raider", "move": 3, "attack_range": 1, "vision": 8,
+		"xp_skill": "Tactics & Defense", "sprite": "arena_rookie", "move": 3, "attack_range": 1, "vision": 8,
 	},
 	"arena_duelist": {
 		"name": "Sallet Duelist", "hp": 64, "damage": 13, "speed": 12, "credits": 0,
-		"xp_skill": "Arc-Blades", "sprite": "mutant_brute", "move": 3, "attack_range": 1, "vision": 8,
+		"xp_skill": "Arc-Blades", "sprite": "sallet_duelist", "move": 3, "attack_range": 1, "vision": 8,
 	},
 	"arena_ace": {
 		"name": "Nightport Ace", "hp": 78, "damage": 15, "speed": 13, "credits": 0,
-		"xp_skill": "Electromancy", "sprite": "brute_hexer", "move": 3, "attack_range": 4, "vision": 8, "caster": true,
+		"xp_skill": "Electromancy", "sprite": "nightport_ace", "move": 3, "attack_range": 4, "vision": 8, "caster": true,
 	},
 	"grelok": {
 		"name": "Warlord Grelok", "hp": 220, "damage": 17, "speed": 11, "credits": 400,
