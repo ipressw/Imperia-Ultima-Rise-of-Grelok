@@ -186,12 +186,18 @@ func _build_tile(tile: Vector2i) -> void:
 		add_child(south)
 		overlay_sprites[Vector2i(tile.x, tile.y + 1000)] = south
 	if _casts_wall_shadow(tile + Vector2i(-1, 0)):
-		var east := _sprite(_tex(GameData.vfx_path("wall_shadow_east")), origin, Vector2(Grid.TILE * 0.55, Grid.TILE))
+		var shadow_x := origin
+		var shadow_w := Grid.TILE * 0.55
+		if game_map.zone_id == "station":
+			shadow_x = origin + Vector2(Grid.TILE * 0.50, 0)
+			shadow_w = Grid.TILE * 0.42
+		var east := _sprite(_tex(GameData.vfx_path("wall_shadow_east")), shadow_x, Vector2(shadow_w, Grid.TILE))
 		east.z_index = -16
 		add_child(east)
 		overlay_sprites[Vector2i(tile.x + 2000, tile.y)] = east
 	if game_map.zone_id == "station" and _casts_wall_shadow(tile + Vector2i(1, 0)):
-		var west := _sprite(_tex(GameData.vfx_path("wall_shadow_east")), origin + Vector2(Grid.TILE * 0.28, 0), Vector2(Grid.TILE * 0.72, Grid.TILE))
+		# Side face stands on the deck edge, so the shadow falls just onto the open floor.
+		var west := _sprite(_tex(GameData.vfx_path("wall_shadow_east")), origin + Vector2(Grid.TILE * 0.08, 0), Vector2(Grid.TILE * 0.42, Grid.TILE))
 		west.flip_h = true
 		west.modulate = Color(1, 1, 1, 0.95)
 		west.z_index = -16
@@ -211,6 +217,11 @@ func _build_wall(tile: Vector2i, kind: String, origin: Vector2) -> void:
 	top.z_index = -12
 	add_child(top)
 	wall_sprites[tile] = top
+	# East and west hull bands sit under the viewports. Floor-like tops made the windows look deck-set.
+	if game_map.zone_id == "station" and (tile.x <= 2 or tile.x >= game_map.width - 3):
+		var hull := _make_hull_band(tile, origin)
+		add_child(hull)
+		station_side_faces.append(hull)
 	var south := tile + Vector2i(0, 1)
 	var north := tile + Vector2i(0, -1)
 	var faces_south := south.y < game_map.height and not game_map.is_wall(south)
@@ -299,44 +310,69 @@ func _make_wall_front(tile: Vector2i, kind: String, faces_south: bool) -> Node2D
 	return holder
 
 
-func _make_wall_side(tile: Vector2i, kind: String, faces_west: bool) -> Node2D:
-	# East and west hull runs need a 3/4 face. A flat top reads as floor beside the viewport.
-	var holder := Node2D.new()
-	holder.position = Vector2(tile.x * Grid.TILE + Grid.TILE * 0.5, float((tile.y + 1) * Grid.TILE))
-	holder.z_index = -11
-	holder.set_meta("wall_tile", tile)
+func _hull_rib_sprite(tile: Vector2i, origin: Vector2, size: Vector2, shade: Color) -> Sprite2D:
+	# Middle of the front texture is vertical ribs. The baked cap and base would band every tile.
 	var face := Sprite2D.new()
-	face.texture = _tex(_wall_front_path(kind, tile))
+	var tex := _tex("res://assets/environments/station/walls/station_wall_front.png")
+	face.texture = tex
 	face.centered = false
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	face.flip_h = not faces_west
-	# One tile of face per wall tile, so the cap, ribs, and base trim stay readable.
-	var face_h := float(Grid.TILE)
-	if face.texture:
-		face.scale = Vector2(float(Grid.TILE) / float(face.texture.get_width()), face_h / float(face.texture.get_height()))
-	face.position = Vector2(-Grid.TILE * 0.5, -face_h)
+	face.region_enabled = true
+	var slice_y := 18.0 + float((tile.y * 28) % 120)
+	face.region_rect = Rect2(0, slice_y, 128, 48)
+	face.modulate = shade
+	face.position = origin
+	face.scale = Vector2(size.x / 128.0, size.y / 48.0)
+	return face
+
+
+func _make_hull_band(tile: Vector2i, origin: Vector2) -> Node2D:
+	# Bulkhead plating across the hull thickness, so a viewport sits in the wall rather than on deck.
+	var holder := Node2D.new()
+	holder.set_meta("wall_tile", tile)
+	holder.z_index = -11
+	var outer := tile.x <= 1 or tile.x >= game_map.width - 2
+	var shade := Color(0.52, 0.56, 0.62, 1) if outer else Color(0.74, 0.78, 0.84, 1)
+	var face := _hull_rib_sprite(tile, origin, Vector2(Grid.TILE, Grid.TILE), shade)
 	holder.add_child(face)
-	# Cap lip and base trim on the deck-facing edge, plus a shadow line on the floor side.
-	var lip := ColorRect.new()
-	lip.color = Color(0.48, 0.52, 0.58, 1)
-	lip.size = Vector2(6, face_h)
-	lip.position = Vector2((-Grid.TILE * 0.5) if faces_west else (Grid.TILE * 0.5 - 6), -face_h)
-	holder.add_child(lip)
+	# A seam only between hull columns. A bar on every row turned the band into stacked slats.
+	var seam := ColorRect.new()
+	seam.color = Color(0.08, 0.09, 0.11, 1)
+	seam.size = Vector2(2, Grid.TILE)
+	seam.position = origin + Vector2(Grid.TILE - 2, 0)
+	holder.add_child(seam)
+	holder.set_meta("front_sprite", face)
+	return holder
+
+
+func _make_wall_side(tile: Vector2i, kind: String, faces_west: bool) -> Node2D:
+	# 3/4 face on the deck side of an east or west hull run.
+	var holder := Node2D.new()
+	holder.position = Vector2(tile.x * Grid.TILE + Grid.TILE * 0.5, float((tile.y + 1) * Grid.TILE))
+	holder.z_index = -10
+	holder.set_meta("wall_tile", tile)
+	var face_w := 34.0
+	var face_h := float(Grid.TILE)
+	var face_x := (-Grid.TILE * 0.5 - face_w) if faces_west else (Grid.TILE * 0.5)
+	var face := _hull_rib_sprite(tile, Vector2(face_x, -face_h), Vector2(face_w, face_h), Color(0.78, 0.82, 0.88, 1))
+	face.flip_h = not faces_west
+	holder.add_child(face)
+	# Cap where the face meets the hull band, base trim where it meets the deck.
 	var cap := ColorRect.new()
-	cap.color = Color(0.34, 0.38, 0.44, 1)
-	cap.size = Vector2(Grid.TILE, 8)
-	cap.position = Vector2(-Grid.TILE * 0.5, -face_h)
+	cap.color = Color(0.72, 0.76, 0.82, 1)
+	cap.size = Vector2(5, face_h)
+	cap.position = Vector2((face_x + face_w - 5.0) if faces_west else face_x, -face_h)
 	holder.add_child(cap)
-	var cap_hi := ColorRect.new()
-	cap_hi.color = Color(0.52, 0.56, 0.62, 1)
-	cap_hi.size = Vector2(Grid.TILE, 2)
-	cap_hi.position = Vector2(-Grid.TILE * 0.5, -face_h)
-	holder.add_child(cap_hi)
 	var base := ColorRect.new()
-	base.color = Color(0.06, 0.07, 0.09, 1)
-	base.size = Vector2(Grid.TILE, 8)
-	base.position = Vector2(-Grid.TILE * 0.5, -8)
+	base.color = Color(0.03, 0.04, 0.05, 1)
+	base.size = Vector2(5, face_h)
+	base.position = Vector2(face_x if faces_west else face_x + face_w - 5.0, -face_h)
 	holder.add_child(base)
+	var shadow := ColorRect.new()
+	shadow.color = Color(0.01, 0.015, 0.02, 0.85)
+	shadow.size = Vector2(8, face_h)
+	shadow.position = Vector2((face_x - 8.0) if faces_west else (face_x + face_w), -face_h)
+	holder.add_child(shadow)
 	holder.set_meta("front_sprite", face)
 	return holder
 
@@ -548,7 +584,7 @@ func _station_clean_index(tile: Vector2i, zone: String, roll: int) -> int:
 		return street_pool[_station_hash(tile + Vector2i(5, 2)) % street_pool.size()]
 	if zone == "plaza":
 		# Sparse, irregular hatches. A linear hash used to stripe them across the plaza.
-		if pick == 0 and _station_cluster(tile) > 0.42:
+		if pick == 0 and _station_cluster(tile) > 0.42 and not _plaza_hatch_neighbor(tile):
 			return 1
 		return 0
 	if zone == "hangar":
@@ -558,6 +594,20 @@ func _station_clean_index(tile: Vector2i, zone: String, roll: int) -> int:
 	if zone == "poor":
 		return 1 if pick <= 3 else 0
 	return roll % 3
+
+
+func _plaza_hatch_neighbor(tile: Vector2i) -> bool:
+	# Keep hatches from pairing up into a visible clump.
+	for offset in [Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1), Vector2i(1, -1)]:
+		var other: Vector2i = tile + offset
+		if str(game_map.floor_zone.get(other, "")) != "plaza":
+			continue
+		if _station_rust_tile(other):
+			continue
+		var pick := _station_hash(other) % 29
+		if pick == 0 and _station_cluster(other) > 0.42:
+			return true
+	return false
 
 
 func _station_walking_path(tile: Vector2i) -> bool:
