@@ -75,6 +75,7 @@ const DECALS := {
 
 const CHAR_SPRITES := {
 	"imperial_knight": "res://assets/sprites/characters/imperial_knight.png",
+	"quest_commander_hale": "res://assets/sprites/characters/quest_commander_hale.png",
 	"engineer_datapad": "res://assets/sprites/characters/engineer_datapad.png",
 	"scrap_tinkerer": "res://assets/sprites/characters/scrap_tinkerer.png",
 	"alien_mystic": "res://assets/sprites/characters/alien_mystic.png",
@@ -125,6 +126,49 @@ const PROP_SPRITES := {
 	"street_lantern": "res://assets/sprites/props/street_lantern.png",
 	"tavern_table": "res://assets/sprites/props/tavern_table.png",
 	"vault_door": "res://assets/sprites/props/vault_door.png",
+	"station_bulkhead_door": "res://assets/sprites/props/station_bulkhead_door_sheet.png",
+	"station_sparking_conduit": "res://assets/sprites/props/station_sparking_conduit_sheet.png",
+	"station_wall_sconce": "res://assets/sprites/props/station_wall_sconce_sheet.png",
+	"arid_blast_gate": "res://assets/sprites/props/arid_blast_gate_sheet.png",
+	"arid_energy_core_node": "res://assets/sprites/props/arid_energy_core_node_sheet.png",
+	"arid_energy_core_node_depleted": "res://assets/sprites/props/arid_energy_core_node_depleted.png",
+	"arid_raided_cargo_spill": "res://assets/sprites/props/arid_raided_cargo_spill.png",
+	"arid_windbreak_tent": "res://assets/sprites/props/arid_windbreak_tent_sheet.png",
+	"arid_dust_devil": "res://assets/sprites/vfx/arid_dust_devil_sheet.png",
+	"zuno_obsidian_altar": "res://assets/sprites/props/zuno_obsidian_altar_sheet.png",
+	"zuno_lava_bridge": "res://assets/sprites/props/zuno_lava_bridge_sheet.png",
+	"zuno_ash_fumarole": "res://assets/sprites/props/zuno_ash_fumarole_sheet.png",
+}
+
+const SPRITEFRAMES := {
+	"imperial_knight": "res://assets/spriteframes/imperial_knight.tres",
+	"quest_commander_hale": "res://assets/spriteframes/quest_commander_hale.tres",
+	"warlord_grelok": "res://assets/spriteframes/warlord_grelok.tres",
+	"brute_raider": "res://assets/spriteframes/brute_raider.tres",
+	"brute_hexer": "res://assets/spriteframes/brute_hexer.tres",
+	"mutant_brute": "res://assets/spriteframes/mutant_brute.tres",
+	"street_lantern": "res://assets/spriteframes/street_lantern.tres",
+	"station_bulkhead_door": "res://assets/spriteframes/station_bulkhead_door.tres",
+	"station_sparking_conduit": "res://assets/spriteframes/station_sparking_conduit.tres",
+	"station_wall_sconce": "res://assets/spriteframes/station_wall_sconce.tres",
+	"arid_blast_gate": "res://assets/spriteframes/arid_blast_gate.tres",
+	"arid_energy_core_node": "res://assets/spriteframes/arid_energy_core_node.tres",
+	"arid_windbreak_tent": "res://assets/spriteframes/arid_windbreak_tent.tres",
+	"arid_dust_devil": "res://assets/spriteframes/arid_dust_devil.tres",
+	"zuno_obsidian_altar": "res://assets/spriteframes/zuno_obsidian_altar.tres",
+	"zuno_lava_bridge": "res://assets/spriteframes/zuno_lava_bridge.tres",
+	"zuno_ash_fumarole": "res://assets/spriteframes/zuno_ash_fumarole.tres",
+}
+
+const ITEM_ICONS := {
+	"bandage": "res://assets/icons/items/bandage.png",
+	"splint": "res://assets/icons/items/splint.png",
+	"med_stim": "res://assets/icons/items/med_stim.png",
+	"painkillers": "res://assets/icons/items/painkillers.png",
+	"trauma_kit": "res://assets/icons/items/trauma_kit.png",
+	"mana_cell": "res://assets/icons/items/mana_cell.png",
+	"cobalt_arc_staff": "res://assets/icons/weapons/cobalt_arc_staff.png",
+	"siegebreaker_cleaver": "res://assets/icons/weapons/siegebreaker_cleaver.png",
 }
 
 const SHIP_SPRITES := {
@@ -401,32 +445,32 @@ const ITEMS := {
 	},
 	"med_stim": {
 		"name": "Med-Stim", "slot": "consumable", "equip": "", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 15, "heal": 28, "icon": "medkit_heal",
+		"damage": 0, "defense": 0, "weight": "light", "price": 15, "heal": 28, "icon": "med_stim",
 		"treat": "stim", "desc": "Standard Imperium field stim. Restores HP.",
 	},
 	"bandage": {
 		"name": "Bandage", "slot": "consumable", "equip": "", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 8, "icon": "medkit_heal",
+		"damage": 0, "defense": 0, "weight": "light", "price": 8, "icon": "bandage",
 		"treat": "bandage", "desc": "Stops bleeding on a chosen body part.",
 	},
 	"splint": {
 		"name": "Splint", "slot": "consumable", "equip": "", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 12, "icon": "medkit_heal",
+		"damage": 0, "defense": 0, "weight": "light", "price": 12, "icon": "splint",
 		"treat": "splint", "desc": "Sets a limb injury on an arm or leg.",
 	},
 	"painkillers": {
 		"name": "Painkillers", "slot": "consumable", "equip": "", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 10, "icon": "medkit_heal",
+		"damage": 0, "defense": 0, "weight": "light", "price": 10, "icon": "painkillers",
 		"treat": "pain", "desc": "Dulls pain so max HP and accuracy recover.",
 	},
 	"trauma_kit": {
 		"name": "Trauma Kit", "slot": "consumable", "equip": "", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 40, "heal": 50, "icon": "medkit_heal",
+		"damage": 0, "defense": 0, "weight": "light", "price": 40, "heal": 50, "icon": "trauma_kit",
 		"treat": "stim", "desc": "Med-Tech field kit. Restores 50 HP.",
 	},
 	"mana_cell": {
 		"name": "Mana Cell", "slot": "consumable", "equip": "", "weapon_class": "",
-		"damage": 0, "defense": 0, "weight": "light", "price": 28, "mana": 30, "icon": "energy_shield",
+		"damage": 0, "defense": 0, "weight": "light", "price": 28, "mana": 30, "icon": "mana_cell",
 		"desc": "Condensed charge. Restores 30 energy.",
 	},
 	"scrap_metal": {
@@ -456,12 +500,12 @@ const ITEMS := {
 	},
 	"siegebreaker_axe": {
 		"name": "Siegebreaker Cleaver", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
-		"damage": 28, "defense": 0, "weight": "heavy", "price": 2200, "range": 1, "icon": "steam_cleaver",
+		"damage": 28, "defense": 0, "weight": "heavy", "price": 2200, "range": 1, "icon": "siegebreaker_cleaver",
 		"desc": "Citadel cleaver recovered from Grelok's vault.",
 	},
 	"cobalt_staff": {
 		"name": "Cobalt Arc-Staff", "slot": "weapon", "equip": "main_hand", "weapon_class": "wand",
-		"damage": 24, "defense": 0, "weight": "light", "price": 1760, "range": 3, "icon": "arc_staff",
+		"damage": 24, "defense": 0, "weight": "light", "price": 1760, "range": 3, "icon": "cobalt_arc_staff",
 		"desc": "Command-issue staff tuned to cobalt arc harmonics.",
 	},
 }
@@ -700,7 +744,7 @@ const CANON_INTRO := "Rival Imperial factions have been forced to unite. A brute
 const NPCS := {
 	"trainer": {"name": "Skill Trainer Venn", "sprite": "engineer_datapad", "zone": "station"},
 	"bank": {"name": "Bank Teller Sera", "sprite": "blind_scribe", "zone": "station"},
-	"commander": {"name": "Quest Commander Hale", "sprite": "imperial_knight", "zone": "station"},
+	"commander": {"name": "Quest Commander Hale", "sprite": "quest_commander_hale", "zone": "station"},
 	"weapons": {"name": "Weapon Vendor", "sprite": "scrap_tinkerer", "zone": "station"},
 	"armor": {"name": "Armor Vendor", "sprite": "spacer_explorer", "zone": "station"},
 	"electromancy": {"name": "Electromancy Vendor", "sprite": "alien_mystic", "zone": "station"},
@@ -729,6 +773,8 @@ func item_name(id: String) -> String:
 func item_icon_path(id: String) -> String:
 	var data: Dictionary = item(id)
 	var icon := str(data.get("icon", id))
+	if ITEM_ICONS.has(icon):
+		return str(ITEM_ICONS[icon])
 	if WEAPON_ICONS.has(icon):
 		return str(WEAPON_ICONS[icon])
 	if ARMOR_ICONS.has(icon):
@@ -746,6 +792,10 @@ func ability_icon_path(id: String) -> String:
 	if WEAPON_ICONS.has(icon):
 		return str(WEAPON_ICONS[icon])
 	return str(ABILITY_ICONS["shockwave_ring"])
+
+
+func spriteframes_path(kind: String) -> String:
+	return str(SPRITEFRAMES.get(kind, ""))
 
 
 func sprite_path(kind: String) -> String:

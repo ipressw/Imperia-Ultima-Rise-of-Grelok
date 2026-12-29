@@ -104,6 +104,10 @@ func _build_tile(tile: Vector2i) -> void:
 		_build_wall(tile, kind, origin)
 		return
 	var floor_tex := _floor_texture(kind, tile)
+	if kind == "zuno_volcanic" and _near_lava(tile):
+		floor_tex = _tex("res://assets/tiles/zuno_lava_shore_tile.png")
+	elif kind == "arid_frontier" and _near_wall(tile) and absi(tile.x * 17 + tile.y * 31) % 2 == 0:
+		floor_tex = _tex("res://assets/tiles/arid_rock_sand_transition_tile.png")
 	var floor := _sprite(floor_tex, origin, Vector2(Grid.TILE, Grid.TILE))
 	floor.z_index = -20
 	add_child(floor)
@@ -269,9 +273,23 @@ func _wall_top_path(kind: String) -> String:
 	return "res://assets/tiles/station_wall_top.png"
 
 
+func _near_lava(tile: Vector2i) -> bool:
+	for offset in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if bool(game_map.lava.get(tile + offset, false)):
+			return true
+	return false
+
+
+func _near_wall(tile: Vector2i) -> bool:
+	for offset in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if game_map.is_wall(tile + offset):
+			return true
+	return false
+
+
 func _wall_front_path(kind: String) -> String:
 	if kind.begins_with("arid"):
-		return "res://assets/tiles/arid_wall_front.png"
+		return "res://assets/tiles/arid_dome_wall_front.png"
 	if kind.begins_with("zuno"):
 		return "res://assets/tiles/zuno_wall_front.png"
 	return "res://assets/tiles/station_wall_front.png"

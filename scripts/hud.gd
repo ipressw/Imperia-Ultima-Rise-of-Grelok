@@ -22,6 +22,7 @@ var overlay_card: PanelContainer
 var hotbar_buttons: Array = []
 var loadout_label: Label
 var body_buttons: Dictionary = {}
+var injury_doll: TextureRect
 var treat_row: HBoxContainer
 var tooltip: Label
 
@@ -54,26 +55,37 @@ func _build() -> void:
 	vitals.mouse_filter = Control.MOUSE_FILTER_STOP
 	vitals.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	vitals.offset_left = 6
-	vitals.offset_top = -128
-	vitals.offset_right = 214
+	vitals.offset_top = -196
+	vitals.offset_right = 268
 	vitals.offset_bottom = -6
 	add_child(vitals)
 	var vitals_h := UIKit.hbox(6)
 	vitals.add_child(vitals_h)
 	var body_col := UIKit.vbox(2)
 	vitals_h.add_child(body_col)
-	var row_a := UIKit.hbox(2)
-	var row_b := UIKit.hbox(2)
-	var row_c := UIKit.hbox(2)
-	body_col.add_child(row_a)
-	body_col.add_child(row_b)
-	body_col.add_child(row_c)
-	_body_btn(row_a, "head", "Hd")
-	_body_btn(row_a, "torso", "To")
-	_body_btn(row_b, "left_arm", "LA")
-	_body_btn(row_b, "right_arm", "RA")
-	_body_btn(row_c, "left_leg", "LL")
-	_body_btn(row_c, "right_leg", "RL")
+	var doll_wrap := Control.new()
+	doll_wrap.custom_minimum_size = Vector2(72, 108)
+	body_col.add_child(doll_wrap)
+	var frame := TextureRect.new()
+	frame.texture = load("res://assets/ui/body_injury_frame.png")
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.stretch_mode = TextureRect.STRETCH_SCALE
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	doll_wrap.add_child(frame)
+	injury_doll = TextureRect.new()
+	injury_doll.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	injury_doll.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	injury_doll.position = Vector2(10, 12)
+	injury_doll.size = Vector2(52, 84)
+	injury_doll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	doll_wrap.add_child(injury_doll)
+	_doll_hit(doll_wrap, "head", Rect2(22, 12, 28, 18))
+	_doll_hit(doll_wrap, "torso", Rect2(20, 32, 32, 24))
+	_doll_hit(doll_wrap, "left_arm", Rect2(6, 32, 16, 28))
+	_doll_hit(doll_wrap, "right_arm", Rect2(50, 32, 16, 28))
+	_doll_hit(doll_wrap, "left_leg", Rect2(16, 58, 18, 36))
+	_doll_hit(doll_wrap, "right_leg", Rect2(38, 58, 18, 36))
 	var vitals_v := UIKit.vbox(2)
 	vitals_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vitals_h.add_child(vitals_v)
@@ -97,8 +109,8 @@ func _build() -> void:
 	var hot := UIKit.panel()
 	hot.mouse_filter = Control.MOUSE_FILTER_STOP
 	hot.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	hot.offset_left = -228
-	hot.offset_right = 228
+	hot.offset_left = -248
+	hot.offset_right = 208
 	hot.offset_top = -58
 	hot.offset_bottom = -6
 	add_child(hot)
@@ -123,7 +135,7 @@ func _build() -> void:
 	var dock := UIKit.hbox(3)
 	dock.mouse_filter = Control.MOUSE_FILTER_STOP
 	dock.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	dock.offset_left = -456
+	dock.offset_left = -392
 	dock.offset_top = -42
 	dock.offset_right = -12
 	dock.offset_bottom = -8
@@ -172,12 +184,14 @@ func _build() -> void:
 	card_v.add_child(close_btn)
 
 
-func _body_btn(row: HBoxContainer, part: String, label: String) -> void:
+func _doll_hit(parent: Control, part: String, rect: Rect2) -> void:
 	var btn := Button.new()
-	btn.text = label
-	btn.custom_minimum_size = Vector2(28, 20)
+	btn.flat = true
+	btn.position = rect.position
+	btn.size = rect.size
+	btn.custom_minimum_size = rect.size
 	btn.pressed.connect(_select_part.bind(part))
-	row.add_child(btn)
+	parent.add_child(btn)
 	body_buttons[part] = btn
 
 
@@ -186,6 +200,28 @@ func _treat_btn(label: String, item_id: String) -> void:
 	btn.custom_minimum_size = Vector2(40, 20)
 	btn.pressed.connect(_treat.bind(item_id))
 	treat_row.add_child(btn)
+
+
+func _refresh_injury_doll() -> void:
+	if injury_doll == null:
+		return
+	var worst := 100.0
+	var bleeding := false
+	for part in GameData.BODY_PARTS:
+		worst = minf(worst, GameState.part_integrity(part))
+		if int(GameState.bleeding.get(part, 0)) > 0:
+			bleeding = true
+	var state := 0
+	if worst <= 70.0:
+		state = 1
+	if worst <= 40.0 or bleeding:
+		state = 2
+	if worst <= 20.0:
+		state = 3
+	var atlas := AtlasTexture.new()
+	atlas.atlas = load("res://assets/ui/body_injury_doll_states.png")
+	atlas.region = Rect2(state * 256, 0, 256, 384)
+	injury_doll.texture = atlas
 
 
 func _select_part(part: String) -> void:
@@ -221,7 +257,7 @@ func _hotbar_hover(index: int) -> void:
 
 func _dock_btn(dock: HBoxContainer, text: String, cb: Callable) -> void:
 	var btn := UIKit.button(text, 28)
-	btn.custom_minimum_size = Vector2(58, 28)
+	btn.custom_minimum_size = Vector2(50, 28)
 	btn.pressed.connect(cb)
 	dock.add_child(btn)
 
@@ -236,15 +272,10 @@ func refresh() -> void:
 	mana_label.text = "EN %.0f/%.0f" % [GameState.mana, GameState.max_mana()]
 	credit_label.text = "%s  %d CR" % [GameState.spacer_name, GameState.credits]
 	loadout_label.text = "II" if GameState.active_loadout == 1 else "I"
+	_refresh_injury_doll()
 	for part in body_buttons.keys():
 		var btn: Button = body_buttons[part]
-		var integ := GameState.part_integrity(part)
-		var col := UIKit.OK if integ > 70.0 else (UIKit.AMBER if integ > 40.0 else UIKit.DANGER)
-		if int(GameState.bleeding.get(part, 0)) > 0:
-			col = UIKit.HP
-		btn.modulate = col
-		if GameState.selected_part == part:
-			btn.modulate = col.lightened(0.25)
+		btn.modulate = Color(1, 1, 1, 0.18) if GameState.selected_part == part else Color(1, 1, 1, 0.02)
 	for i in hotbar_buttons.size():
 		var btn: Button = hotbar_buttons[i]
 		var ability_id := ""

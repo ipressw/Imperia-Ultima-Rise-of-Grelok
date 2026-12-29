@@ -3,6 +3,7 @@ extends Node2D
 
 var kind: String = "iron_crate"
 var sprite: Sprite2D
+var anim: AnimatedSprite2D
 var shadow: Sprite2D
 var glow: Sprite2D
 var light: PointLight2D
@@ -27,23 +28,43 @@ func setup(p_kind: String, ship: bool = false) -> void:
 		var sw := (58.0 if ship else 42.0) / float(shadow.texture.get_width())
 		shadow.scale = Vector2(sw, sw * 0.8)
 	add_child(shadow)
-	sprite = Sprite2D.new()
-	var path := GameData.sprite_path(kind)
-	var tex: Texture2D = load(path)
-	sprite.texture = tex
-	sprite.centered = false
-	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var target_h := 96.0 if not ship else 78.0
-	if kind in ["iron_crate", "fuel_crate", "locked_footlocker", "barrel_pallet", "tavern_table", "sandbag_barricade", "steam_grate"]:
+	if kind in ["iron_crate", "fuel_crate", "locked_footlocker", "barrel_pallet", "tavern_table", "sandbag_barricade", "steam_grate", "zuno_lava_bridge", "arid_dust_devil"]:
 		target_h = 70.0
-	if tex:
-		var s := target_h / maxf(float(tex.get_height()), 1.0)
+	var frames_path := GameData.spriteframes_path(kind)
+	if frames_path != "" and ResourceLoader.exists(frames_path):
+		anim = AnimatedSprite2D.new()
+		anim.sprite_frames = load(frames_path)
+		anim.centered = true
+		anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var frame_h := 256.0
+		if anim.sprite_frames and anim.sprite_frames.has_animation("default"):
+			var frame_tex: Texture2D = anim.sprite_frames.get_frame_texture("default", 0)
+			if frame_tex:
+				frame_h = float(frame_tex.get_height())
+		var s := target_h / maxf(frame_h, 1.0)
 		_base_scale = Vector2(s, s)
-		sprite.scale = _base_scale
-		var foot := Vector2(float(tex.get_width()) * 0.5, float(tex.get_height()) - 4.0)
-		sprite.position = Vector2(-foot.x * s, _foot_y - foot.y * s)
-		_sprite_y = sprite.position.y
-	add_child(sprite)
+		anim.scale = _base_scale
+		anim.offset = Vector2(0, -(frame_h * 0.5 - 4.0))
+		anim.position = Vector2(0, _foot_y)
+		add_child(anim)
+		anim.play("default")
+		sprite = null
+	else:
+		sprite = Sprite2D.new()
+		var path := GameData.sprite_path(kind)
+		var tex: Texture2D = load(path)
+		sprite.texture = tex
+		sprite.centered = false
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		if tex:
+			var s := target_h / maxf(float(tex.get_height()), 1.0)
+			_base_scale = Vector2(s, s)
+			sprite.scale = _base_scale
+			var foot := Vector2(float(tex.get_width()) * 0.5, float(tex.get_height()) - 4.0)
+			sprite.position = Vector2(-foot.x * s, _foot_y - foot.y * s)
+			_sprite_y = sprite.position.y
+		add_child(sprite)
 	glow = Sprite2D.new()
 	glow.texture = load(GameData.vfx_path("light_glow_warm"))
 	glow.modulate = Color(1, 1, 1, 0)
@@ -61,12 +82,12 @@ func setup(p_kind: String, ship: bool = false) -> void:
 
 func _configure() -> void:
 	match kind:
-		"street_lantern", "forge_brazier":
+		"street_lantern", "forge_brazier", "station_wall_sconce":
 			_add_light(GameData.vfx_path("light_glow_warm"), Color(1.0, 0.78, 0.42), 1.15)
 			glow.texture = load(GameData.vfx_path("light_glow_warm"))
 			glow.modulate = Color(1.0, 0.78, 0.4, 0.35)
 			_embers(Color(1.0, 0.55, 0.18, 0.8), 8)
-		"arc_coil_tower", "control_console", "holo_pedestal", "crystal_cryotank", "medbay_cryopod":
+		"arc_coil_tower", "control_console", "holo_pedestal", "crystal_cryotank", "medbay_cryopod", "arid_energy_core_node", "station_sparking_conduit":
 			_add_light(GameData.vfx_path("light_glow_cyan"), Color(0.45, 0.9, 1.0), 1.05)
 			glow.texture = load(GameData.vfx_path("light_glow_cyan"))
 			glow.modulate = Color(0.4, 0.85, 1.0, 0.4)
@@ -95,7 +116,7 @@ func _add_light(path: String, color: Color, energy: float) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	match kind:
-		"street_lantern", "forge_brazier":
+		"street_lantern", "forge_brazier", "station_wall_sconce":
 			var flicker := 0.95 + sin(_t * 11.0) * 0.08 + sin(_t * 17.0) * 0.05
 			if light:
 				light.energy = flicker
@@ -103,20 +124,25 @@ func _process(delta: float) -> void:
 		"arc_coil_tower":
 			if light:
 				light.energy = 0.85 + absf(sin(_t * 14.0)) * 0.4
-			sprite.modulate = Color(0.85 + absf(sin(_t * 18.0)) * 0.3, 0.95, 1.15)
+			if sprite:
+				sprite.modulate = Color(0.85 + absf(sin(_t * 18.0)) * 0.3, 0.95, 1.15)
 		"crystal_cryotank", "medbay_cryopod", "holo_pedestal", "control_console":
 			if light:
 				light.energy = 0.9 + sin(_t * 2.4) * 0.12
-			sprite.position.y = _sprite_y + sin(_t * 1.6) * 1.2
+			if sprite:
+				sprite.position.y = _sprite_y + sin(_t * 1.6) * 1.2
 		"imperial_banner":
-			sprite.rotation = sin(_t * 2.0) * 0.08
-			sprite.skew = sin(_t * 2.6) * 0.06
+			if sprite:
+				sprite.rotation = sin(_t * 2.0) * 0.08
+				sprite.skew = sin(_t * 2.6) * 0.06
 		"brass_orrery":
-			sprite.rotation = sin(_t * 0.8) * 0.12
-			sprite.modulate = Color(1.05, 1.0, 0.85 + sin(_t * 3.0) * 0.1)
+			if sprite:
+				sprite.rotation = sin(_t * 0.8) * 0.12
+				sprite.modulate = Color(1.05, 1.0, 0.85 + sin(_t * 3.0) * 0.1)
 		_:
 			if is_ship:
-				sprite.position.y = _sprite_y + sin(_t * 2.2) * 2.4
+				if sprite:
+					sprite.position.y = _sprite_y + sin(_t * 2.2) * 2.4
 				if light:
 					light.energy = 0.55 + sin(_t * 6.0) * 0.12
 

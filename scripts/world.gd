@@ -148,7 +148,7 @@ func _spawn_contents() -> void:
 			var door := PropNode.new()
 			door.position = Grid.tile_to_world(tile)
 			actors_layer.add_child(door)
-			door.setup("vault_door")
+			door.setup("station_bulkhead_door")
 			npcs.append({"data": npc, "actor": null, "tile": tile, "prop": door})
 			continue
 		var actor := ActorSprite.new()
@@ -185,7 +185,7 @@ func _spawn_contents() -> void:
 		var node := PropNode.new()
 		node.position = Grid.tile_to_world(salvage["tile"])
 		actors_layer.add_child(node)
-		node.setup("iron_crate")
+		node.setup("arid_energy_core_node" if game_map.zone_id == "frontier" else "iron_crate")
 		props.append({"data": salvage, "node": node, "tile": salvage["tile"], "salvage": true})
 	blocked.clear()
 
@@ -950,10 +950,19 @@ func _salvage() -> void:
 func _open_npc(id: String) -> void:
 	path.clear()
 	dialogue.open_npc(id)
+	_set_npc_talking(id, true)
 
 
 func _on_dialogue_closed() -> void:
-	pass
+	_set_npc_talking("", false)
+
+
+func _set_npc_talking(id: String, talking: bool) -> void:
+	for npc in npcs:
+		if npc.get("actor") == null:
+			continue
+		var match_id := talking and str(npc["data"].get("id", "")) == id
+		npc["actor"].set_talking(match_id)
 
 
 func _check_portal() -> void:
