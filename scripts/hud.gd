@@ -35,8 +35,9 @@ var drag_item: String = ""
 var ability_tab: String = "weapon"
 var selected_tree: String = "arc_blades"
 var selected_ability: String = ""
-var ability_detail_left: VBoxContainer
 var ability_detail_right: VBoxContainer
+var tip_anchor: Control
+var tip_pin := Vector2.INF
 
 var left_win: PanelContainer
 var right_win: PanelContainer
@@ -656,9 +657,16 @@ func _resize_tip() -> void:
 	tip_size.x = maxf(tip_size.x, 268.0)
 	tip_size.y = maxf(tip_size.y, 48.0)
 	tooltip.size = tip_size
-	var pos := tooltip.position
-	if pos == Vector2.ZERO:
-		pos = get_local_mouse_position() + Vector2(16, 16)
+	var pos := get_local_mouse_position() + Vector2(16, 16)
+	if tip_pin != Vector2.INF:
+		pos = tip_pin
+	elif tip_anchor != null and is_instance_valid(tip_anchor) and tip_anchor.is_inside_tree():
+		var rect := tip_anchor.get_global_rect()
+		var local := rect.position - global_position
+		pos = local + Vector2(rect.size.x + 8.0, 0.0)
+		if pos.x + tip_size.x > 1272.0:
+			pos.x = local.x - tip_size.x - 8.0
+		pos.y = local.y
 	pos.x = clampf(pos.x, 8.0, 1280.0 - tip_size.x - 8.0)
 	pos.y = clampf(pos.y, 8.0, 720.0 - tip_size.y - 8.0)
 	tooltip.position = pos
@@ -679,6 +687,8 @@ func _show_tip(text: String) -> void:
 	tooltip_label.visible = true
 	tooltip_label.custom_minimum_size = Vector2(248, 0)
 	tooltip_label.text = text
+	tip_anchor = null
+	tip_pin = Vector2.INF
 	_place_tip()
 
 
@@ -757,18 +767,19 @@ func _show_item_tip(item_id: String, extra: String = "") -> void:
 		box.add_child(_tip_stat("res://assets/ui/sil_chest.png", "Protection", str(data.get("defense", 0))))
 	if int(data.get("range", 0)) > 0:
 		box.add_child(_tip_stat("res://assets/ui/attr_per.png", "Range", str(data.get("range", 0))))
-	var dura := UIKit.hbox(6)
-	dura.add_child(_tip_icon("res://assets/ui/treat_bandage.png"))
-	dura.add_child(UIKit.label("Durability", 11, UIKit.MUTED, HORIZONTAL_ALIGNMENT_LEFT, false))
+	box.add_child(_tip_stat("res://assets/ui/treat_bandage.png", "Durability", "100/100"))
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
 	bar.max_value = 100
 	bar.value = 100
-	bar.custom_minimum_size = Vector2(88, 8)
+	bar.custom_minimum_size = Vector2(220, 8)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dura.add_child(bar)
-	dura.add_child(UIKit.label("100/100", 11, UIKit.TEXT, HORIZONTAL_ALIGNMENT_RIGHT, false))
-	box.add_child(dura)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var dura_bg := UIKit.panel_box(Color("0e0d0b"), Color("3a3228"), 1, 1)
+	var dura_fill := UIKit.panel_box(Color("6fbf73"), Color("6fbf73"), 0, 1)
+	bar.add_theme_stylebox_override("background", dura_bg)
+	bar.add_theme_stylebox_override("fill", dura_fill)
+	box.add_child(bar)
 	box.add_child(_tip_stat("res://assets/ui/status_fatigue.png", "Weight", str(data.get("weight", "light")).capitalize()))
 	var size: Vector2i = Stoneshard.footprint(item_id)
 	box.add_child(_tip_stat("res://assets/ui/ui_slot.png", "Size", "%dx%d" % [size.x, size.y]))
@@ -796,6 +807,8 @@ func _show_item_tip(item_id: String, extra: String = "") -> void:
 	value_row.add_child(_tip_icon("res://assets/ui/ui_coin.png"))
 	value_row.add_child(UIKit.label("%d" % int(data.get("price", 0)), 12, UIKit.AMBER, HORIZONTAL_ALIGNMENT_RIGHT, false))
 	box.add_child(value_row)
+	tip_anchor = null
+	tip_pin = Vector2.INF
 	_place_tip()
 
 
@@ -825,9 +838,16 @@ func _ability_scaling(data: Dictionary) -> String:
 	return "Scales with Strength and Weapon Damage. Needs a %s." % weapon
 
 
-func _show_ability_tip(ability_id: String) -> void:
+func _show_ability_tip(ability_id: String, anchor: Control = null) -> void:
 	selected_ability = ability_id
 	_fill_ability_details()
+	if anchor != null:
+		tip_anchor = anchor
+	elif open_mode == "abilities" and right_win != null and right_win.visible:
+		tip_anchor = _ability_anchor(ability_id)
+	else:
+		tip_anchor = null
+	tip_pin = Vector2.INF
 	var data: Dictionary = Stoneshard.ability(ability_id)
 	var cost: int = GameState.energy_cost(int(data.get("energy", 0)))
 	var backfire: float = float(GameState.derived_stats().get("backfire", 0.0)) if bool(data.get("magic", false)) else 0.0
@@ -860,6 +880,22 @@ func _show_ability_tip(ability_id: String) -> void:
 	_place_tip()
 
 
+func _ability_anchor(ability_id: String) -> Control:
+	if right_win == null:
+		return null
+	return _find_ability_node(right_win, ability_id)
+
+
+func _find_ability_node(node: Node, ability_id: String) -> Control:
+	if node is Control and str(node.get_meta("ability_id", "")) == ability_id:
+		return node
+	for child in node.get_children():
+		var found := _find_ability_node(child, ability_id)
+		if found != null:
+			return found
+	return null
+
+
 func _fill_ability_panel(box: VBoxContainer) -> void:
 	if box == null:
 		return
@@ -884,8 +920,15 @@ func _fill_ability_panel(box: VBoxContainer) -> void:
 
 
 func _fill_ability_details() -> void:
-	_fill_ability_panel(ability_detail_left)
 	_fill_ability_panel(ability_detail_right)
+
+
+func _tree_points_spent(tree_id: String) -> int:
+	var spent := 0
+	for ability_id in Stoneshard.tree_abilities(tree_id):
+		if GameState.learned_abilities.has(ability_id):
+			spent += 1
+	return spent
 
 
 func show_character() -> void:
@@ -1372,7 +1415,8 @@ func show_abilities() -> void:
 	split.add_child(left_col)
 	var list_scroll := ScrollContainer.new()
 	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	list_scroll.custom_minimum_size = Vector2(214, 168)
+	list_scroll.custom_minimum_size = Vector2(214, 220)
+	list_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left_col.add_child(list_scroll)
 	var list := UIKit.vbox(2)
 	list_scroll.add_child(list)
@@ -1380,11 +1424,16 @@ func show_abilities() -> void:
 		list.add_child(_tree_row(str(tree_id)))
 	var left_panel := PanelContainer.new()
 	left_panel.add_theme_stylebox_override("panel", _frame("res://assets/ui/ui_tooltip_9.png", 16, 8))
-	left_panel.custom_minimum_size = Vector2(0, 118)
-	left_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_panel.custom_minimum_size = Vector2(0, 108)
 	left_col.add_child(left_panel)
-	ability_detail_left = UIKit.vbox(2)
-	left_panel.add_child(ability_detail_left)
+	var tree_info := UIKit.vbox(2)
+	left_panel.add_child(tree_info)
+	var tree_data: Dictionary = Stoneshard.tree(selected_tree)
+	tree_info.add_child(UIKit.label(str(tree_data.get("name", selected_tree)), 12, UIKit.AMBER, HORIZONTAL_ALIGNMENT_LEFT, false))
+	var blurb := UIKit.label(str(tree_data.get("blurb", "")), 11, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
+	blurb.custom_minimum_size = Vector2(190, 48)
+	tree_info.add_child(blurb)
+	tree_info.add_child(UIKit.label("Points spent  %d / 9" % _tree_points_spent(selected_tree), 11, UIKit.COBALT, HORIZONTAL_ALIGNMENT_LEFT, false))
 	var tree_col := UIKit.vbox(4)
 	tree_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	split.add_child(tree_col)
@@ -1479,6 +1528,7 @@ func _ability_tree() -> Control:
 func _ability_node(ability_id: String, pos: Vector2) -> Control:
 	var holder := Control.new()
 	holder.position = pos
+	holder.set_meta("ability_id", ability_id)
 	holder.size = Vector2(44, 44)
 	holder.custom_minimum_size = Vector2(44, 44)
 	var learned: bool = GameState.learned_abilities.has(ability_id)
@@ -1514,7 +1564,7 @@ func _ability_node(ability_id: String, pos: Vector2) -> Control:
 	var hit := Button.new()
 	hit.flat = true
 	hit.size = Vector2(44, 44)
-	hit.mouse_entered.connect(_show_ability_tip.bind(ability_id))
+	hit.mouse_entered.connect(_show_ability_tip.bind(ability_id, holder))
 	hit.pressed.connect(_learn_or_drag.bind(ability_id))
 	holder.add_child(hit)
 	return holder

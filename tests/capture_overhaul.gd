@@ -35,7 +35,7 @@ func _run() -> void:
 	if roam.hud.has_method("_show_item_tip"):
 		roam.hud._show_item_tip("arc_wand")
 	await _settle()
-	roam.hud.tooltip.position = Vector2(360, 230)
+	roam.hud.tip_pin = Vector2(360, 210)
 	if roam.hud.has_method("_resize_tip"):
 		roam.hud._resize_tip()
 	await _settle()
@@ -49,7 +49,6 @@ func _run() -> void:
 	if roam.hud.has_method("_show_ability_tip"):
 		roam.hud._show_ability_tip("electromancy_1")
 	await _settle()
-	roam.hud.tooltip.position = Vector2(24, 160)
 	if roam.hud.has_method("_resize_tip"):
 		roam.hud._resize_tip()
 	await _settle()
