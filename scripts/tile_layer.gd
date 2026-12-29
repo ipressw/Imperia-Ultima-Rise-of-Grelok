@@ -191,7 +191,7 @@ func _build_tile(tile: Vector2i) -> void:
 
 
 func _build_wall(tile: Vector2i, kind: String, origin: Vector2) -> void:
-	var top_path := _wall_top_path(kind)
+	var top_path := _wall_top_path(kind, tile)
 	var top := _sprite(_tex(top_path), origin, Vector2(Grid.TILE, Grid.TILE))
 	top.z_index = -12
 	add_child(top)
@@ -254,7 +254,7 @@ func _make_wall_front(tile: Vector2i, kind: String, faces_south: bool) -> Node2D
 	holder.position = Vector2(tile.x * Grid.TILE + Grid.TILE * 0.5, sort_y)
 	holder.set_meta("wall_tile", tile)
 	var front := Sprite2D.new()
-	front.texture = _tex(_wall_front_path(kind))
+	front.texture = _tex(_wall_front_path(kind, tile))
 	front.centered = false
 	front.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var front_h := float(Grid.TILE) * 1.5
@@ -360,7 +360,7 @@ func _paint_station_interior(tile: Vector2i, origin: Vector2) -> void:
 
 
 func _paint_alcove_wall(tile: Vector2i, origin: Vector2) -> void:
-	var top := _sprite(_tex("res://assets/environments/station/walls/station_wall_top.png"), origin, Vector2(Grid.TILE, Grid.TILE))
+	var top := _sprite(_tex(_wall_top_path("station_wall", tile)), origin, Vector2(Grid.TILE, Grid.TILE))
 	top.z_index = -12
 	add_child(top)
 	wall_sprites[tile] = top
@@ -431,44 +431,89 @@ func _station_floor_texture(tile: Vector2i) -> Texture2D:
 	if zone == "street" and game_map.building_tiles.has(tile):
 		zone = _neighbor_zone(tile)
 	var prefix := "res://assets/environments/station/floors/station_deck_tile_"
-	var clean_count := 9
 	var rust_index := 9
 	var rust_span := 3
 	match zone:
 		"plaza":
 			prefix = "res://assets/environments/station/floors/plaza_plate_"
-			clean_count = 3
-			rust_index = 3
-			rust_span = 1
+			rust_index = 2
+			rust_span = 2
 		"hangar":
 			prefix = "res://assets/environments/station/floors/hangar_plate_"
-			clean_count = 3
 			rust_index = 3
 			rust_span = 1
 		"alley":
 			prefix = "res://assets/environments/station/floors/alley_grate_"
-			clean_count = 3
-			rust_index = 3
-			rust_span = 1
+			rust_index = 2
+			rust_span = 2
 		"poor":
 			prefix = "res://assets/environments/station/floors/poor_plate_"
-			clean_count = 3
-			rust_index = 3
-			rust_span = 1
+			rust_index = 2
+			rust_span = 2
 	var roll := absi(tile.x * 73856093 + tile.y * 19349663 + zone.hash())
 	if _station_rust_tile(tile):
-		var rust_idx := rust_index + (roll % rust_span)
+		var intensity := _station_rust_intensity(tile)
+		var rust_idx := rust_index + mini(intensity, rust_span - 1)
 		return _tex("%s%d.png" % [prefix, rust_idx])
-	return _tex("%s%d.png" % [prefix, roll % clean_count])
+	return _tex("%s%d.png" % [prefix, _station_clean_index(tile, zone, roll)])
+
+
+func _station_clean_index(tile: Vector2i, zone: String, roll: int) -> int:
+	# Occasional vents, hatches, and repair patches break the repeat.
+	# Walking streets lean on worn plates; open deck stays mixed.
+	var pick := roll % 17
+	if zone == "street":
+		if pick == 0:
+			return 4
+		if pick == 1:
+			return 5
+		if pick == 2:
+			return 6
+		if _station_walking_path(tile) and pick <= 7:
+			return 3 if pick % 2 == 0 else 1
+		var street_pool := [0, 1, 2, 7, 8, 1, 3]
+		return street_pool[roll % street_pool.size()]
+	if zone == "plaza":
+		return 1 if pick <= 2 else 0
+	if zone == "hangar":
+		return 1 if pick <= 2 else (2 if pick <= 5 else 0)
+	if zone == "alley":
+		return roll % 2
+	if zone == "poor":
+		return 1 if pick <= 3 else 0
+	return roll % 3
+
+
+func _station_walking_path(tile: Vector2i) -> bool:
+	# Main concourse lanes and the north-south spine.
+	if tile.y >= 33 and tile.y <= 37:
+		return true
+	if tile.y >= 48 and tile.y <= 52:
+		return true
+	if tile.x >= 45 and tile.x <= 49 and tile.y >= 14 and tile.y <= 52:
+		return true
+	return false
 
 
 func _station_rust_tile(tile: Vector2i) -> bool:
-	# Rust stays a minority, and only where wear collects: walls, seams, and drains.
-	var near_wear := _near_wall(tile) or _near_station_drain(tile)
-	if not near_wear:
-		return false
+	# About 10-15% of deck tiles. Irregular clusters near walls, drains, and seams.
+	var cluster := _station_cluster(tile)
 	var h := absi(tile.x * 374761 + tile.y * 668265 + (tile.x * 17 + tile.y * 31))
-	return h % 5 == 2
+	var near_wear := _near_wall(tile) or _near_station_drain(tile)
+	if near_wear:
+		return cluster > 0.52 and h % 4 != 0
+	# Sparse seam rust inland, still clustered rather than a checker.
+	return cluster > 0.76 and h % 9 == 0
+
+
+func _station_rust_intensity(tile: Vector2i) -> int:
+	var cluster := _station_cluster(tile)
+	var h := absi(tile.x * 19 + tile.y * 47)
+	if cluster > 0.78 or (_near_station_drain(tile) and h % 3 == 0):
+		return 2
+	if cluster > 0.52:
+		return 1
+	return 0
 
 
 func _near_station_drain(tile: Vector2i) -> bool:
@@ -518,12 +563,12 @@ func _decal_for(tile: Vector2i, kind: String) -> String:
 			return ""
 
 
-func _wall_top_path(kind: String) -> String:
+func _wall_top_path(kind: String, tile: Vector2i = Vector2i.ZERO) -> String:
 	if kind.begins_with("arid"):
 		return "res://assets/tiles/arid_wall_top.png"
 	if kind.begins_with("zuno"):
 		return "res://assets/tiles/zuno_wall_top.png"
-	return "res://assets/environments/station/walls/station_wall_top.png"
+	return _station_wall_variant("res://assets/environments/station/walls/station_wall_top", tile)
 
 
 func _station_cluster(tile: Vector2i) -> float:
@@ -609,12 +654,20 @@ func _near_wall(tile: Vector2i) -> bool:
 	return false
 
 
-func _wall_front_path(kind: String) -> String:
+func _wall_front_path(kind: String, tile: Vector2i = Vector2i.ZERO) -> String:
 	if kind.begins_with("arid"):
 		return "res://assets/tiles/arid_dome_wall_front.png"
 	if kind.begins_with("zuno"):
 		return "res://assets/tiles/zuno_wall_front.png"
-	return "res://assets/environments/station/walls/station_wall_front.png"
+	return _station_wall_variant("res://assets/environments/station/walls/station_wall_front", tile)
+
+
+func _station_wall_variant(prefix: String, tile: Vector2i) -> String:
+	# Break the repeating hull band. Same tile always picks the same face.
+	var pick := absi(tile.x * 13 + tile.y * 29 + tile.x * tile.y * 3) % 4
+	if pick == 0:
+		return prefix + ".png"
+	return "%s_%d.png" % [prefix, pick - 1]
 
 
 func _sprite(tex: Texture2D, origin: Vector2, size: Vector2) -> Sprite2D:

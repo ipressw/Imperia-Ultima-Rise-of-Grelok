@@ -65,7 +65,7 @@ func _run() -> void:
 	await _shot("station_bank.png")
 
 	# Close-up of wall-side deck plating, where sparse rust collects.
-	var rust_spots: Array[Vector2i] = [Vector2i(20, 52), Vector2i(25, 52), Vector2i(15, 52), Vector2i(3, 33)]
+	var rust_spots: Array[Vector2i] = [Vector2i(23, 52), Vector2i(15, 52), Vector2i(17, 52), Vector2i(5, 52)]
 	for spot in rust_spots:
 		roam.debug_warp(spot)
 		if roam.player_tile == spot:

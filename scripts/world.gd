@@ -245,7 +245,8 @@ func _spawn_ceiling() -> void:
 		var span := float(item.get("span", 6.0)) * float(Grid.TILE)
 		var scale := span / maxf(float(tex.get_width()), 1.0)
 		sprite.scale = Vector2(scale, scale)
-		sprite.modulate = Color(1, 1, 1, 0.78)
+		sprite.modulate = Color(1, 1, 1, 0.94)
+		sprite.set_meta("ceiling_kind", kind)
 		ceiling_layer.add_child(sprite)
 		ceiling_sprites.append(sprite)
 
@@ -256,8 +257,17 @@ func _fade_ceiling() -> void:
 	for sprite in ceiling_sprites:
 		if sprite == null or not is_instance_valid(sprite):
 			continue
+		var kind := str(sprite.get_meta("ceiling_kind", ""))
 		var alpha := 0.72
-		if not overview_mode:
+		if kind == "ceiling_light_strip":
+			# A faded strip loses its housing and reads as a floating white streak.
+			# Keep the fixture solid, and hide it only while it would cover the player.
+			alpha = 0.94
+			if not overview_mode:
+				var light_dist: float = sprite.position.distance_to(player_actor.position)
+				if light_dist < 220.0:
+					alpha = 0.0
+		elif not overview_mode:
 			var dist: float = sprite.position.distance_to(player_actor.position)
 			if dist < 120.0:
 				alpha = 0.08
