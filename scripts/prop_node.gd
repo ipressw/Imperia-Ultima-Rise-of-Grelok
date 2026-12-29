@@ -25,13 +25,13 @@ func setup(p_kind: String, ship: bool = false) -> void:
 	shadow.position = Vector2(0, _foot_y)
 	shadow.z_index = -1
 	if shadow.texture:
-		var sw := (58.0 if ship else 42.0) / float(shadow.texture.get_width())
+		var sw := (148.0 if ship else 42.0) / float(shadow.texture.get_width())
 		shadow.scale = Vector2(sw, sw * 0.8)
 	add_child(shadow)
-	var target_h := 96.0 if not ship else 78.0
+	var target_h := 96.0 if not ship else 196.0
 	if kind in ["iron_crate", "fuel_crate", "locked_footlocker", "barrel_pallet", "tavern_table", "sandbag_barricade", "steam_grate", "zuno_lava_bridge", "arid_dust_devil", "crate_stack"]:
 		target_h = 70.0
-	elif kind in ["kiosk_crimson", "kiosk_cyan", "kiosk_amber", "kiosk_green"]:
+	elif kind in ["kiosk_crimson", "kiosk_cyan", "kiosk_amber", "kiosk_green", "market_stall"]:
 		target_h = 148.0
 	elif kind in ["sodium_lamp", "holo_sign"]:
 		target_h = 112.0
@@ -39,6 +39,8 @@ func setup(p_kind: String, ship: bool = false) -> void:
 		target_h = 86.0
 	elif kind == "bulkhead_gate":
 		target_h = 132.0
+	elif kind == "imperial_statue":
+		target_h = 168.0
 	var frames_path := GameData.spriteframes_path(kind)
 	if frames_path != "" and ResourceLoader.exists(frames_path):
 		anim = AnimatedSprite2D.new()

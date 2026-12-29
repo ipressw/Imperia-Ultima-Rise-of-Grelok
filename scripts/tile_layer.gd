@@ -131,9 +131,21 @@ func _build_tile(tile: Vector2i) -> void:
 	var kind := game_map.tile_kind(tile)
 	var origin := Vector2(tile.x * Grid.TILE, tile.y * Grid.TILE)
 	if game_map.is_wall(tile):
+		# Building footprints stay blocked, but the floor shows under the facade.
+		# Drawing wall tops there left a black rectangle around every building.
+		if game_map.zone_id == "station" and game_map.building_tiles.has(tile):
+			var under := _sprite(_station_floor_texture(tile), origin, Vector2(Grid.TILE, Grid.TILE))
+			under.z_index = -20
+			under.flip_h = ((tile.x * 3 + tile.y) % 2) == 0
+			under.flip_v = ((tile.x + tile.y * 5) % 3) == 0
+			add_child(under)
+			floor_sprites[tile] = under
+			return
 		_build_wall(tile, kind, origin)
 		return
 	var floor_tex := _floor_texture(kind, tile)
+	if game_map.zone_id == "station" and kind == "station_deck":
+		floor_tex = _station_floor_texture(tile)
 	if game_map.zone_id == "station" and tile == game_map.plaza_mark:
 		floor_tex = _tex("res://assets/environments/station/floors/station_plaza_medallion_tile.png")
 	elif game_map.zone_id == "station" and _hangar_stripe(tile):
@@ -147,6 +159,9 @@ func _build_tile(tile: Vector2i) -> void:
 		floor_tex = _tex("res://assets/tiles/arid_rock_sand_transition_tile.png")
 	var floor := _sprite(floor_tex, origin, Vector2(Grid.TILE, Grid.TILE))
 	floor.z_index = -20
+	if game_map.zone_id == "station":
+		floor.flip_h = ((tile.x * 3 + tile.y) % 2) == 0
+		floor.flip_v = ((tile.x + tile.y * 5) % 3) == 0
 	add_child(floor)
 	floor_sprites[tile] = floor
 	if kind == "zuno_lava":
@@ -297,14 +312,50 @@ func _floor_texture(kind: String, tile: Vector2i) -> Texture2D:
 	return _tex(variants[idx])
 
 
+func _station_floor_texture(tile: Vector2i) -> Texture2D:
+	var zone := str(game_map.floor_zone.get(tile, "street"))
+	if zone == "street" and game_map.building_tiles.has(tile):
+		zone = _neighbor_zone(tile)
+	var prefix := "res://assets/environments/station/floors/station_deck_tile_"
+	var count := 12
+	match zone:
+		"plaza":
+			prefix = "res://assets/environments/station/floors/plaza_plate_"
+			count = 4
+		"hangar":
+			prefix = "res://assets/environments/station/floors/hangar_plate_"
+			count = 4
+		"alley":
+			prefix = "res://assets/environments/station/floors/alley_grate_"
+			count = 4
+		"poor":
+			prefix = "res://assets/environments/station/floors/poor_plate_"
+			count = 4
+	var idx := absi(tile.x * 73856093 + tile.y * 19349663 + zone.hash()) % count
+	return _tex("%s%d.png" % [prefix, idx])
+
+
+func _neighbor_zone(tile: Vector2i) -> String:
+	for offset in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+		var zone := str(game_map.floor_zone.get(tile + offset, ""))
+		if zone != "":
+			return zone
+	return "street"
+
+
 func _decal_for(tile: Vector2i, kind: String) -> String:
 	var roll := absi(tile.x * 374761393 + tile.y * 668265263) % 11
 	if kind == "station_deck" or kind == "interior_floor":
-		var near_edge := _near_wall(tile) or bool(game_map.hangar.get(tile, false))
-		if roll > (6 if near_edge else 3):
+		if game_map.building_tiles.has(tile):
 			return ""
-		var pick := absi(tile.x * 17 + tile.y * 29) % 7
-		var station_decals := ["station_grate", "station_oil_stain", "station_coolant", "station_cable", "station_debris", "station_grime", "station_scuff"]
+		var cluster := _station_cluster(tile)
+		var near_edge := _near_wall(tile) or _beside_station_building(tile)
+		if cluster < (0.70 if near_edge else 0.90):
+			return ""
+		var pick := absi(tile.x * 17 + tile.y * 29 + int(cluster * 40.0)) % 8
+		var station_decals := ["station_grate", "station_oil_stain", "station_cable", "station_debris", "station_grime", "station_scuff", "station_oil_stain", "station_coolant"]
+		if pick == 7 and cluster < 0.94:
+			return "station_grime"
 		return station_decals[pick]
 	if roll != 0:
 		return ""
@@ -323,6 +374,19 @@ func _wall_top_path(kind: String) -> String:
 	if kind.begins_with("zuno"):
 		return "res://assets/tiles/zuno_wall_top.png"
 	return "res://assets/environments/station/walls/station_wall_top.png"
+
+
+func _station_cluster(tile: Vector2i) -> float:
+	var n := sin(float(tile.x) * 0.37 + float(tile.y) * 0.19) * cos(float(tile.y) * 0.31 - float(tile.x) * 0.13)
+	var m := sin(float(tile.x) * 0.11 - float(tile.y) * 0.27)
+	return clampf(0.5 + 0.35 * n + 0.25 * m, 0.0, 1.0)
+
+
+func _beside_station_building(tile: Vector2i) -> bool:
+	for offset in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if game_map.building_tiles.has(tile + offset):
+			return true
+	return false
 
 
 func _hangar_stripe(tile: Vector2i) -> bool:

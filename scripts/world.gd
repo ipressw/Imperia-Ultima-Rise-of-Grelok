@@ -25,6 +25,7 @@ var turrets: Array = []
 var clouds: Array = []
 var instant: bool = false
 var overview_mode: bool = false
+var _wander_t: float = 0.0
 
 
 func _ready() -> void:
@@ -50,7 +51,7 @@ func _build_world() -> void:
 	RenderingServer.set_default_clear_color(Color("06070a"))
 	var ambient := CanvasModulate.new()
 	if game_map.zone_id == "station":
-		ambient.color = Color(0.90, 0.91, 0.94)
+		ambient.color = Color(0.92, 0.88, 0.82)
 	else:
 		ambient.color = Color(0.58, 0.54, 0.50)
 	add_child(ambient)
@@ -317,6 +318,7 @@ func _process(_delta: float) -> void:
 	if camera and player_actor and not overview_mode:
 		camera.position = player_actor.position
 	_update_floaters(_delta)
+	_wander_ambient(_delta)
 	if tiles:
 		var mouse_tile := Grid.world_to_tile(get_global_mouse_position())
 		tiles.set_hover(mouse_tile, _hover_kind(mouse_tile))
@@ -1196,6 +1198,32 @@ func _enemy_at(tile: Vector2i) -> Dictionary:
 	return {}
 
 
+func _wander_ambient(delta: float) -> void:
+	if game_map == null or game_map.zone_id != "station" or busy:
+		return
+	_wander_t += delta
+	if _wander_t < 1.6:
+		return
+	_wander_t = 0.0
+	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	for npc in npcs:
+		var data: Dictionary = npc.get("data", {})
+		if not bool(data.get("wander", false)) or npc.get("actor") == null:
+			continue
+		if randf() > 0.45:
+			continue
+		var here: Vector2i = npc["tile"]
+		var step: Vector2i = dirs[randi() % dirs.size()]
+		var dest := here + step
+		if dest == player_tile or not game_map.is_walkable(dest):
+			continue
+		if _npc_at(dest) != null or game_map.occupant_block_tiles().has(dest):
+			continue
+		npc["tile"] = dest
+		data["tile"] = dest
+		npc["actor"].play_walk_to(Grid.tile_to_world(dest), 0.45)
+
+
 func _npc_at(tile: Vector2i):
 	for npc in npcs:
 		if npc["tile"] == tile:
@@ -1261,8 +1289,8 @@ func _spawn_map_lights() -> void:
 		var lamp := PointLight2D.new()
 		lamp.texture = load(GameData.vfx_path("light_glow_warm" if warm else "light_glow_cyan"))
 		lamp.color = color
-		lamp.energy = 1.15
-		lamp.texture_scale = 1.45
+		lamp.energy = 1.35
+		lamp.texture_scale = 1.7
 		lamp.position = Grid.tile_to_world(tile)
 		add_child(lamp)
 	if game_map.zone_id == "zuno":

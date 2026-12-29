@@ -18,8 +18,9 @@ func setup(p_data: Dictionary) -> void:
 	shadow.position = Vector2(0, -6)
 	shadow.z_index = -1
 	if shadow.texture:
-		var sw := float(size.x * Grid.TILE) * 0.92 / float(shadow.texture.get_width())
-		shadow.scale = Vector2(sw, sw * 0.42)
+		var sw := float(size.x * Grid.TILE) * 0.55 / float(shadow.texture.get_width())
+		shadow.scale = Vector2(sw, sw * 0.28)
+		shadow.modulate = Color(1, 1, 1, 0.45)
 	add_child(shadow)
 	sprite = Sprite2D.new()
 	sprite.centered = false

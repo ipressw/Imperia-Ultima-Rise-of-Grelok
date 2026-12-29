@@ -41,8 +41,8 @@ func _test_assets() -> void:
 	if missing.size() > 0:
 		_fail("Missing assets: %s" % ", ".join(missing))
 	var paths: PackedStringArray = GameData.collect_png_assets()
-	if paths.size() != 335:
-		_fail("Expected 335 concept assets, found %d" % paths.size())
+	if paths.size() != 354:
+		_fail("Expected 354 concept assets, found %d" % paths.size())
 	for path in paths:
 		var tex: Texture2D = load(path)
 		if tex == null:
