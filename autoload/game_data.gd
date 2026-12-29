@@ -40,8 +40,8 @@ const BODY_PARTS: Array[String] = [
 ]
 
 const TILES := {
-	"station_deck": "res://assets/tiles/station_deck_tile_0.png",
-	"station_wall": "res://assets/tiles/station_wall_top.png",
+	"station_deck": "res://assets/environments/station/floors/station_deck_tile_0.png",
+	"station_wall": "res://assets/environments/station/walls/station_wall_top.png",
 	"interior_floor": "res://assets/tiles/interior_floor_tile_0.png",
 	"arid_frontier": "res://assets/tiles/arid_frontier_tile_0.png",
 	"arid_rock": "res://assets/tiles/arid_wall_top.png",
@@ -62,8 +62,13 @@ const VFX := {
 }
 
 const DECALS := {
-	"station_grate": "res://assets/tiles/decals/station_grate.png",
-	"station_oil_stain": "res://assets/tiles/decals/station_oil_stain.png",
+	"station_grate": "res://assets/environments/station/decals/station_grate.png",
+	"station_oil_stain": "res://assets/environments/station/decals/station_oil_stain.png",
+	"station_coolant": "res://assets/environments/station/decals/station_coolant.png",
+	"station_cable": "res://assets/environments/station/decals/station_cable.png",
+	"station_debris": "res://assets/environments/station/decals/station_debris.png",
+	"station_grime": "res://assets/environments/station/decals/station_grime.png",
+	"station_scuff": "res://assets/environments/station/decals/station_scuff.png",
 	"arid_cracks": "res://assets/tiles/decals/arid_cracks.png",
 	"arid_bones_debris": "res://assets/tiles/decals/arid_bones_debris.png",
 	"zuno_ember_crack": "res://assets/tiles/decals/zuno_ember_crack.png",
@@ -130,9 +135,18 @@ const PROP_SPRITES := {
 	"street_lantern": "res://assets/sprites/props/street_lantern.png",
 	"tavern_table": "res://assets/sprites/props/tavern_table.png",
 	"vault_door": "res://assets/sprites/props/vault_door.png",
-	"station_bulkhead_door": "res://assets/sprites/props/station_bulkhead_door_sheet.png",
-	"station_sparking_conduit": "res://assets/sprites/props/station_sparking_conduit_sheet.png",
-	"station_wall_sconce": "res://assets/sprites/props/station_wall_sconce_sheet.png",
+	"station_bulkhead_door": "res://assets/environments/station/props/station_bulkhead_door_sheet.png",
+	"station_sparking_conduit": "res://assets/environments/station/lights/station_sparking_conduit_sheet.png",
+	"station_wall_sconce": "res://assets/environments/station/lights/station_wall_sconce_sheet.png",
+	"kiosk_crimson": "res://assets/environments/station/props/kiosk_crimson.png",
+	"kiosk_cyan": "res://assets/environments/station/props/kiosk_cyan.png",
+	"kiosk_amber": "res://assets/environments/station/props/kiosk_amber.png",
+	"kiosk_green": "res://assets/environments/station/props/kiosk_green.png",
+	"crate_stack": "res://assets/environments/station/props/crate_stack.png",
+	"cargo_loader": "res://assets/environments/station/props/cargo_loader.png",
+	"sodium_lamp": "res://assets/environments/station/lights/sodium_lamp.png",
+	"holo_sign": "res://assets/environments/station/lights/holo_sign.png",
+	"bulkhead_gate": "res://assets/environments/station/walls/bulkhead_gate.png",
 	"arid_blast_gate": "res://assets/sprites/props/arid_blast_gate_sheet.png",
 	"arid_energy_core_node": "res://assets/sprites/props/arid_energy_core_node_sheet.png",
 	"arid_energy_core_node_depleted": "res://assets/sprites/props/arid_energy_core_node_depleted.png",
@@ -260,8 +274,8 @@ const ARMOR_ICONS := {
 }
 
 const ALL_ASSET_PATHS: Array[String] = [
-	"res://assets/tiles/station_deck_tile.png",
-	"res://assets/tiles/station_wall_tile.png",
+	"res://assets/environments/station/floors/station_deck_tile_0.png",
+	"res://assets/environments/station/walls/station_wall_top.png",
 	"res://assets/tiles/interior_floor_tile.png",
 	"res://assets/tiles/arid_frontier_tile.png",
 	"res://assets/tiles/arid_rock_tile.png",
@@ -824,6 +838,8 @@ const NPCS := {
 	"housing": {"name": "Housing Vendor", "sprite": "tavern_keeper", "zone": "station"},
 	"apartment_door": {"name": "Apartment Door", "sprite": "", "zone": "station"},
 	"lounge": {"name": "Lounge Host", "sprite": "tavern_keeper", "zone": "station"},
+	"gate_guard": {"name": "Bulkhead Guard", "sprite": "imperial_knight", "zone": "station"},
+	"gate_guard_east": {"name": "Gate Watch", "sprite": "imperial_knight", "zone": "station"},
 	"buyer": {"name": "Bazaar Buyer", "sprite": "scrap_tinkerer", "zone": "frontier"},
 	"settler": {"name": "Frontier Settler", "sprite": "spacer_explorer", "zone": "frontier"},
 	"zuno_scout": {"name": "Imperial Scout", "sprite": "spacer_explorer", "zone": "zuno"},

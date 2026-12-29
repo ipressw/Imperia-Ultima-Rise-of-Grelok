@@ -29,8 +29,16 @@ func setup(p_kind: String, ship: bool = false) -> void:
 		shadow.scale = Vector2(sw, sw * 0.8)
 	add_child(shadow)
 	var target_h := 96.0 if not ship else 78.0
-	if kind in ["iron_crate", "fuel_crate", "locked_footlocker", "barrel_pallet", "tavern_table", "sandbag_barricade", "steam_grate", "zuno_lava_bridge", "arid_dust_devil"]:
+	if kind in ["iron_crate", "fuel_crate", "locked_footlocker", "barrel_pallet", "tavern_table", "sandbag_barricade", "steam_grate", "zuno_lava_bridge", "arid_dust_devil", "crate_stack"]:
 		target_h = 70.0
+	elif kind in ["kiosk_crimson", "kiosk_cyan", "kiosk_amber", "kiosk_green"]:
+		target_h = 148.0
+	elif kind in ["sodium_lamp", "holo_sign"]:
+		target_h = 112.0
+	elif kind == "cargo_loader":
+		target_h = 86.0
+	elif kind == "bulkhead_gate":
+		target_h = 132.0
 	var frames_path := GameData.spriteframes_path(kind)
 	if frames_path != "" and ResourceLoader.exists(frames_path):
 		anim = AnimatedSprite2D.new()
@@ -106,12 +114,12 @@ func play_gate(opening: bool) -> void:
 
 func _configure() -> void:
 	match kind:
-		"street_lantern", "forge_brazier", "station_wall_sconce":
+		"street_lantern", "forge_brazier", "station_wall_sconce", "sodium_lamp":
 			_add_light(GameData.vfx_path("light_glow_warm"), Color(1.0, 0.78, 0.42), 1.15)
 			glow.texture = load(GameData.vfx_path("light_glow_warm"))
 			glow.modulate = Color(1.0, 0.78, 0.4, 0.35)
 			_embers(Color(1.0, 0.55, 0.18, 0.8), 8)
-		"arc_coil_tower", "control_console", "holo_pedestal", "crystal_cryotank", "medbay_cryopod", "arid_energy_core_node", "station_sparking_conduit":
+		"arc_coil_tower", "control_console", "holo_pedestal", "crystal_cryotank", "medbay_cryopod", "arid_energy_core_node", "station_sparking_conduit", "holo_sign":
 			_add_light(GameData.vfx_path("light_glow_cyan"), Color(0.45, 0.9, 1.0), 1.05)
 			glow.texture = load(GameData.vfx_path("light_glow_cyan"))
 			glow.modulate = Color(0.4, 0.85, 1.0, 0.4)
@@ -140,7 +148,7 @@ func _add_light(path: String, color: Color, energy: float) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	match kind:
-		"street_lantern", "forge_brazier", "station_wall_sconce":
+		"street_lantern", "forge_brazier", "station_wall_sconce", "sodium_lamp":
 			var flicker := 0.95 + sin(_t * 11.0) * 0.08 + sin(_t * 17.0) * 0.05
 			if light:
 				light.energy = flicker

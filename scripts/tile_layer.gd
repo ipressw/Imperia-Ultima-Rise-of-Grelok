@@ -134,10 +134,13 @@ func _build_tile(tile: Vector2i) -> void:
 		_build_wall(tile, kind, origin)
 		return
 	var floor_tex := _floor_texture(kind, tile)
-	if game_map.zone_id == "station" and tile == Vector2i(25, 17):
-		floor_tex = _tex("res://assets/tiles/station_plaza_medallion_tile.png")
+	if game_map.zone_id == "station" and tile == game_map.plaza_mark:
+		floor_tex = _tex("res://assets/environments/station/floors/station_plaza_medallion_tile.png")
 	elif game_map.zone_id == "station" and _hangar_stripe(tile):
-		floor_tex = _tex("res://assets/tiles/hangar_warning_stripe_tile.png")
+		floor_tex = _tex("res://assets/environments/station/floors/hangar_warning_stripe_tile.png")
+	elif game_map.zone_id == "station" and kind == "station_deck" and _touches_interior(tile):
+		var t_idx := absi(tile.x * 13 + tile.y * 7) % 4
+		floor_tex = _tex("res://assets/environments/station/floors/deck_interior_transition_%d.png" % t_idx)
 	if kind == "zuno_volcanic" and _near_lava(tile):
 		floor_tex = _tex("res://assets/tiles/zuno_lava_shore_tile.png")
 	elif kind == "arid_frontier" and _near_wall(tile) and absi(tile.x * 17 + tile.y * 31) % 2 == 0:
@@ -153,6 +156,8 @@ func _build_tile(tile: Vector2i) -> void:
 		var decal := _sprite(_tex(GameData.decal_path(decal_key)), origin, Vector2(Grid.TILE, Grid.TILE))
 		decal.z_index = -18
 		decal.modulate = Color(1, 1, 1, 0.92)
+		var jitter := absi(tile.x * 19 + tile.y * 23)
+		decal.position += Vector2(float(jitter % 17) - 8.0, float((jitter / 17) % 13) - 6.0)
 		add_child(decal)
 		overlay_sprites[tile] = decal
 	if game_map.is_wall(tile + Vector2i(0, -1)):
@@ -177,7 +182,7 @@ func _build_wall(tile: Vector2i, kind: String, origin: Vector2) -> void:
 	var north := tile + Vector2i(0, -1)
 	var faces_south := south.y < game_map.height and not game_map.is_wall(south)
 	var faces_north := north.y >= 0 and not game_map.is_wall(north)
-	if faces_south or faces_north:
+	if (faces_south or faces_north) and not game_map.building_tiles.has(tile):
 		var front := _make_wall_front(tile, kind, faces_south)
 		wall_fronts.append(front)
 
@@ -243,10 +248,18 @@ func _floor_texture(kind: String, tile: Vector2i) -> Texture2D:
 	match kind:
 		"station_deck":
 			variants = [
-				"res://assets/tiles/station_deck_tile_0.png",
-				"res://assets/tiles/station_deck_tile_1.png",
-				"res://assets/tiles/station_deck_tile_2.png",
-				"res://assets/tiles/station_deck_tile_3.png",
+				"res://assets/environments/station/floors/station_deck_tile_0.png",
+				"res://assets/environments/station/floors/station_deck_tile_1.png",
+				"res://assets/environments/station/floors/station_deck_tile_2.png",
+				"res://assets/environments/station/floors/station_deck_tile_3.png",
+				"res://assets/environments/station/floors/station_deck_tile_4.png",
+				"res://assets/environments/station/floors/station_deck_tile_5.png",
+				"res://assets/environments/station/floors/station_deck_tile_6.png",
+				"res://assets/environments/station/floors/station_deck_tile_7.png",
+				"res://assets/environments/station/floors/station_deck_tile_8.png",
+				"res://assets/environments/station/floors/station_deck_tile_9.png",
+				"res://assets/environments/station/floors/station_deck_tile_10.png",
+				"res://assets/environments/station/floors/station_deck_tile_11.png",
 			]
 		"interior_floor":
 			variants = [
@@ -286,11 +299,16 @@ func _floor_texture(kind: String, tile: Vector2i) -> Texture2D:
 
 func _decal_for(tile: Vector2i, kind: String) -> String:
 	var roll := absi(tile.x * 374761393 + tile.y * 668265263) % 11
+	if kind == "station_deck" or kind == "interior_floor":
+		var near_edge := _near_wall(tile) or bool(game_map.hangar.get(tile, false))
+		if roll > (6 if near_edge else 3):
+			return ""
+		var pick := absi(tile.x * 17 + tile.y * 29) % 7
+		var station_decals := ["station_grate", "station_oil_stain", "station_coolant", "station_cable", "station_debris", "station_grime", "station_scuff"]
+		return station_decals[pick]
 	if roll != 0:
 		return ""
 	match kind:
-		"station_deck", "interior_floor":
-			return "station_grate" if (tile.x + tile.y) % 2 == 0 else "station_oil_stain"
 		"arid_frontier", "arid_road":
 			return "arid_cracks" if (tile.x * 3 + tile.y) % 2 == 0 else "arid_bones_debris"
 		"zuno_volcanic":
@@ -304,15 +322,20 @@ func _wall_top_path(kind: String) -> String:
 		return "res://assets/tiles/arid_wall_top.png"
 	if kind.begins_with("zuno"):
 		return "res://assets/tiles/zuno_wall_top.png"
-	return "res://assets/tiles/station_wall_top.png"
+	return "res://assets/environments/station/walls/station_wall_top.png"
 
 
 func _hangar_stripe(tile: Vector2i) -> bool:
-	if tile.y == 14 and tile.x >= 34 and tile.x <= 49:
-		return true
-	if tile.x == 34 and tile.y >= 2 and tile.y <= 14:
-		return true
-	return game_map.doors.has(tile) and tile.x >= 31
+	if not bool(game_map.hangar.get(tile, false)):
+		return false
+	return tile.y == 54 or tile.x == 6 or tile.x == 89
+
+
+func _touches_interior(tile: Vector2i) -> bool:
+	for offset in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if bool(game_map.interiors.get(tile + offset, false)):
+			return true
+	return false
 
 
 func _near_lava(tile: Vector2i) -> bool:
@@ -334,7 +357,7 @@ func _wall_front_path(kind: String) -> String:
 		return "res://assets/tiles/arid_dome_wall_front.png"
 	if kind.begins_with("zuno"):
 		return "res://assets/tiles/zuno_wall_front.png"
-	return "res://assets/tiles/station_wall_front.png"
+	return "res://assets/environments/station/walls/station_wall_front.png"
 
 
 func _sprite(tex: Texture2D, origin: Vector2, size: Vector2) -> Sprite2D:

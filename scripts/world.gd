@@ -12,6 +12,7 @@ var player_tile: Vector2i = Vector2i.ZERO
 var npcs: Array = []
 var enemies: Array = []
 var props: Array = []
+var buildings: Array = []
 var loot_piles: Array = []
 var path: Array[Vector2i] = []
 var busy: bool = false
@@ -23,6 +24,7 @@ var floaters: Array = []
 var turrets: Array = []
 var clouds: Array = []
 var instant: bool = false
+var overview_mode: bool = false
 
 
 func _ready() -> void:
@@ -47,7 +49,10 @@ func _ready() -> void:
 func _build_world() -> void:
 	RenderingServer.set_default_clear_color(Color("06070a"))
 	var ambient := CanvasModulate.new()
-	ambient.color = Color(0.58, 0.54, 0.50)
+	if game_map.zone_id == "station":
+		ambient.color = Color(0.90, 0.91, 0.94)
+	else:
+		ambient.color = Color(0.58, 0.54, 0.50)
 	add_child(ambient)
 	tiles = TileLayer.new()
 	tiles.z_index = -10
@@ -61,6 +66,7 @@ func _build_world() -> void:
 	add_child(actors_layer)
 	for front in tiles.wall_fronts:
 		actors_layer.add_child(front)
+	_spawn_buildings()
 	_spawn_map_lights()
 	camera = Camera2D.new()
 	camera.zoom = Vector2(1.0, 1.0)
@@ -186,6 +192,103 @@ func _spawn_contents() -> void:
 	blocked.clear()
 
 
+func _spawn_buildings() -> void:
+	buildings.clear()
+	for data in game_map.buildings:
+		var node := BuildingNode.new()
+		actors_layer.add_child(node)
+		node.setup(data)
+		buildings.append(node)
+
+
+func _refresh_buildings() -> void:
+	for node in buildings:
+		if node == null or not is_instance_valid(node):
+			continue
+		var inside: bool = node.contains_tile(player_tile) and not bool(node.data.get("open", false))
+		node.set_cutaway(inside)
+		node.z_index = -8 if inside else 0
+		node.z_as_relative = true
+		var origin: Vector2i = node.data.get("origin", Vector2i.ZERO)
+		var size: Vector2i = node.data.get("size", Vector2i(1, 1))
+		var seen := false
+		var lit := false
+		for y in range(origin.y, origin.y + size.y):
+			for x in range(origin.x, origin.x + size.x):
+				var tile := Vector2i(x, y)
+				if tiles.is_explored(tile):
+					seen = true
+				if tiles.is_visible_tile(tile):
+					lit = true
+		node.visible = seen or overview_mode or game_map.zone_id != "station"
+		if lit or overview_mode:
+			node.modulate = Color.WHITE
+		elif seen:
+			node.modulate = Color(0.55, 0.54, 0.52)
+		else:
+			node.modulate = Color(0.08, 0.09, 0.12)
+
+
+func debug_warp(tile: Vector2i) -> void:
+	if not game_map.is_walkable(tile):
+		return
+	player_tile = tile
+	player_actor.position = Grid.tile_to_world(tile)
+	camera.position = player_actor.position
+	_refresh_vision()
+
+
+func debug_reveal_map() -> void:
+	for y in game_map.height:
+		for x in game_map.width:
+			var tile := Vector2i(x, y)
+			tiles.explored[tile] = true
+			tiles.visible_tiles[tile] = true
+	tiles.refresh_fow()
+	_refresh_buildings()
+	for npc in npcs:
+		if npc.get("actor"):
+			npc["actor"].visible = true
+		elif npc.get("prop"):
+			npc["prop"].visible = true
+	for prop in props:
+		if prop.get("node"):
+			prop["node"].visible = true
+			prop["node"].modulate = Color.WHITE
+	for node in buildings:
+		node.visible = true
+		node.modulate = Color.WHITE
+
+
+func debug_overview() -> void:
+	overview_mode = true
+	debug_reveal_map()
+	camera.position_smoothing_enabled = false
+	if hud:
+		hud.visible = false
+	var layer := hud.get_parent() if hud else null
+	if layer:
+		layer.visible = false
+	if status_label:
+		status_label.visible = false
+	if threat_label:
+		threat_label.visible = false
+	if turn_label:
+		turn_label.visible = false
+	var map_w := float(game_map.width * Grid.TILE)
+	var map_h := float(game_map.height * Grid.TILE)
+	var zoom := minf(1280.0 / map_w, 720.0 / map_h) * 0.96
+	camera.zoom = Vector2(zoom, zoom)
+	camera.position = Vector2(map_w * 0.5, map_h * 0.5)
+	camera.limit_smoothed = false
+	camera.limit_left = -100000
+	camera.limit_top = -100000
+	camera.limit_right = 100000
+	camera.limit_bottom = 100000
+	if dialogue:
+		dialogue.hide_dialogue()
+
+
 func _spawn_enemy(enemy: Dictionary) -> void:
 	var data: Dictionary = GameData.ENEMIES.get(str(enemy.get("id", "")), GameData.ENEMIES["brute_raider"]).duplicate(true)
 	var actor := ActorSprite.new()
@@ -211,7 +314,7 @@ func _spawn_enemy(enemy: Dictionary) -> void:
 
 
 func _process(_delta: float) -> void:
-	if camera and player_actor:
+	if camera and player_actor and not overview_mode:
 		camera.position = player_actor.position
 	_update_floaters(_delta)
 	if tiles:
@@ -893,6 +996,7 @@ func _refresh_vision() -> void:
 	if str(GameState.equipment.get("backpack", "")) == "glow_backpack":
 		radius += 1
 	tiles.compute_vision(player_tile, radius)
+	_refresh_buildings()
 	for npc in npcs:
 		var vis := tiles.is_visible_tile(npc["tile"]) or tiles.is_explored(npc["tile"])
 		if npc.get("actor"):
@@ -1308,7 +1412,7 @@ func debug_interact(npc_id: String) -> bool:
 
 
 func debug_path_to(tile: Vector2i) -> int:
-	var p := Grid.astar(player_tile, tile, func(t: Vector2i) -> bool: return game_map.is_walkable(t), 400)
+	var p := Grid.astar(player_tile, tile, func(t: Vector2i) -> bool: return game_map.is_walkable(t), 4000)
 	return p.size()
 
 

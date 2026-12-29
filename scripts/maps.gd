@@ -22,6 +22,10 @@ var containers: Array = []
 var spawn: Vector2i = Vector2i(24, 18)
 var lights: Array = []
 var roads: Dictionary = {}
+var buildings: Array = []
+var building_tiles: Dictionary = {}
+var hangar: Dictionary = {}
+var plaza_mark: Vector2i = Vector2i(-1, -1)
 
 
 func build(p_zone: String) -> void:
@@ -40,6 +44,10 @@ func build(p_zone: String) -> void:
 	containers.clear()
 	lights.clear()
 	roads.clear()
+	buildings.clear()
+	building_tiles.clear()
+	hangar.clear()
+	plaza_mark = Vector2i(-1, -1)
 	match p_zone:
 		"apartment":
 			_build_apartment()
@@ -182,97 +190,236 @@ func occupant_block_tiles() -> Dictionary:
 
 
 func _build_station() -> void:
-	width = 52
-	height = 36
+	width = 96
+	height = 72
 	floor_kind = "station_deck"
 	wall_kind = "station_wall"
 	interior_kind = "interior_floor"
 	_fill_all_walls()
-	# Center Plaza
-	_carve(20, 13, 31, 22, true)
-	# Trade Market
-	_carve(2, 2, 17, 14, true)
-	# Hangar Bay
-	_carve(34, 2, 49, 14, false)
-	# Housing
-	_carve(2, 21, 17, 33, true)
-	# Medbay / Cantina
-	_carve(34, 21, 49, 33, true)
-	# Corridors
-	_carve(17, 7, 20, 9, false)
-	_carve(31, 7, 34, 9, false)
-	_carve(17, 26, 20, 28, false)
-	_carve(31, 26, 34, 28, false)
-	_carve(24, 22, 27, 26, false)
-	_carve(8, 14, 10, 21, false)
-	_carve(41, 14, 43, 21, false)
-	_door(Vector2i(17, 8))
-	_door(Vector2i(34, 8))
-	_door(Vector2i(17, 27))
-	_door(Vector2i(34, 27))
-	_door(Vector2i(9, 14))
-	_door(Vector2i(42, 14))
-	_door(Vector2i(25, 22))
-	spawn = Vector2i(25, 18)
-	_npc("commander", Vector2i(25, 15))
-	_npc("trainer", Vector2i(22, 17))
-	_npc("bank", Vector2i(28, 17))
-	_npc("weapons", Vector2i(5, 5))
-	_npc("armor", Vector2i(9, 5))
-	_npc("electromancy", Vector2i(5, 10))
-	_npc("supplies", Vector2i(9, 10))
-	_npc("shuttle", Vector2i(41, 5))
-	_npc("shipwright", Vector2i(46, 8))
-	_npc("hangar_clerk", Vector2i(37, 8))
-	_npc("housing", Vector2i(5, 24))
-	_npc("apartment_door", Vector2i(8, 30))
-	_npc("lounge", Vector2i(38, 30))
-	_prop("imperial_banner", Vector2i(22, 13), false)
-	_prop("imperial_banner", Vector2i(29, 13), false)
-	_prop("holo_pedestal", Vector2i(25, 19), true)
-	_prop("street_lantern", Vector2i(21, 16), true)
-	_prop("street_lantern", Vector2i(30, 16), true)
-	_prop("station_wall_sconce", Vector2i(20, 14), false)
-	_prop("station_wall_sconce", Vector2i(31, 14), false)
-	_prop("station_sparking_conduit", Vector2i(31, 20), false)
-	_prop("station_bulkhead_door", Vector2i(25, 22), false)
-	_prop("station_bulkhead_door", Vector2i(17, 8), false)
-	_prop("control_console", Vector2i(27, 14), true)
-	_prop("brass_orrery", Vector2i(23, 20), true)
-	_prop("market_stall", Vector2i(4, 7), true)
-	_prop("market_stall", Vector2i(12, 7), true)
-	_prop("potion_shelf", Vector2i(14, 11), true)
-	_prop("iron_crate", Vector2i(15, 4), true)
-	_prop("barrel_pallet", Vector2i(3, 12), true)
-	_prop("signpost", Vector2i(16, 8), false)
-	_prop("vault_door", Vector2i(29, 14), true)
-	_prop("mechanic_workbench", Vector2i(45, 11), true)
-	_prop("fuel_crate", Vector2i(36, 12), true)
-	_prop("industrial_tank", Vector2i(48, 4), true)
-	_prop("steam_grate", Vector2i(40, 12), false)
-	_prop("arc_coil_tower", Vector2i(47, 12), true)
-	_prop("crystal_cryotank", Vector2i(35, 4), true)
-	_prop("bunk_bed", Vector2i(4, 28), true)
-	_prop("locked_footlocker", Vector2i(6, 31), true)
-	_prop("tavern_table", Vector2i(40, 29), true)
-	_prop("forge_brazier", Vector2i(46, 31), true)
-	_prop("gothic_shrine", Vector2i(48, 23), true)
-	_prop("medbay_cryopod", Vector2i(35, 23), true)
-	_prop("sandbag_barricade", Vector2i(43, 27), true)
-	_ship("frontier_gunship", Vector2i(38, 4))
-	_ship("starfighter_interceptor", Vector2i(43, 4))
-	_ship("cargo_hauler", Vector2i(38, 10))
-	_ship("rescue_dropship", Vector2i(43, 10))
-	_ship("salvage_tug", Vector2i(46, 6))
-	_ship("hover_tank", Vector2i(36, 7))
-	_container("plaza_locker", Vector2i(30, 20), ["bandage", "scrap_metal", "heavy_arc_hammer"])
-	_container("market_crate", Vector2i(3, 4), ["painkillers", "crossbow", "frontier_boarding_axe"])
-	_light(Vector2i(21, 16), Color(1.0, 0.82, 0.45), 5.0)
-	_light(Vector2i(30, 16), Color(1.0, 0.82, 0.45), 5.0)
-	_light(Vector2i(47, 12), Color(0.35, 0.85, 1.0), 5.5)
-	_light(Vector2i(46, 31), Color(1.0, 0.55, 0.22), 4.5)
-	_light(Vector2i(25, 19), Color(0.45, 0.8, 1.0), 4.0)
-	portals[Vector2i(8, 30)] = {"zone": "apartment", "spawn": Vector2i(8, 16), "need_apartment": true}
+	# Walled concourse. Streets stay open; buildings stamp their own footprints.
+	_carve(2, 2, 93, 69, false)
+	_build_city_wall()
+	_stamp_building("chapel", "res://assets/environments/station/buildings/chapel_spire.png", "res://assets/environments/station/buildings/chapel_cutaway.png", Vector2i(41, 4), Vector2i(12, 11), Vector2i(47, 14), true, 0.98, 360.0)
+	_stamp_building("bank", "res://assets/environments/station/buildings/bank_vault.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(74, 6), Vector2i(10, 9), Vector2i(79, 14), true, 1.0, 340.0)
+	_stamp_building("weapons_shop", "res://assets/environments/station/buildings/hab_rust.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(5, 24), Vector2i(8, 7), Vector2i(9, 30), true, 1.02)
+	_stamp_building("armor_shop", "res://assets/environments/station/buildings/hab_slate.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(5, 33), Vector2i(8, 7), Vector2i(9, 39), true, 1.02)
+	_stamp_building("electro_shop", "res://assets/environments/station/buildings/hab_bronze.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(5, 42), Vector2i(8, 7), Vector2i(9, 48), true, 1.02)
+	_stamp_building("supply_shop", "res://assets/environments/station/buildings/hab_rust.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(16, 42), Vector2i(8, 7), Vector2i(20, 48), true, 1.02)
+	_stamp_building("lounge", "res://assets/environments/station/buildings/hab_slate.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(70, 38), Vector2i(9, 8), Vector2i(74, 45), true, 1.0)
+	_stamp_building("apartment", "res://assets/environments/station/buildings/hab_bronze.png", "res://assets/environments/station/buildings/hab_cutaway.png", Vector2i(82, 34), Vector2i(9, 9), Vector2i(86, 42), true, 1.0)
+	# Pack hab blocks into the leftover lots. One-tile gaps are the alleys.
+	_pack_hab_blocks()
+	# Hangar is an open bay, not a sealed room. The shed is a facade over the north lip.
+	for y in range(54, 69):
+		for x in range(6, 90):
+			hangar[Vector2i(x, y)] = true
+	buildings.append({
+		"id": "hangar_shed",
+		"sprite": "res://assets/environments/station/buildings/hangar_shed.png",
+		"cutaway": "",
+		"origin": Vector2i(41, 54),
+		"size": Vector2i(12, 3),
+		"width_scale": 1.15,
+		"max_height": 248.0,
+		"open": true,
+	})
+	plaza_mark = Vector2i(24, 32)
+	spawn = Vector2i(48, 58)
+	_npc("hangar_clerk", Vector2i(43, 59))
+	_npc("shuttle", Vector2i(54, 59))
+	_npc("shipwright", Vector2i(64, 62))
+	_npc("weapons", Vector2i(8, 27))
+	_npc("armor", Vector2i(8, 36))
+	_npc("electromancy", Vector2i(8, 45))
+	_npc("supplies", Vector2i(19, 45))
+	_npc("bank", Vector2i(78, 10))
+	_npc("commander", Vector2i(47, 16))
+	_npc("trainer", Vector2i(42, 18))
+	_npc("lounge", Vector2i(74, 41))
+	_npc("housing", Vector2i(84, 44))
+	_npc("apartment_door", Vector2i(86, 42))
+	_npc("gate_guard", Vector2i(44, 52))
+	_npc("gate_guard_east", Vector2i(51, 52))
+	# Market vignettes sit against stall fronts. The square stays open.
+	_prop("kiosk_crimson", Vector2i(18, 28), true)
+	_prop("kiosk_amber", Vector2i(30, 28), true)
+	_prop("kiosk_cyan", Vector2i(18, 36), true)
+	_prop("kiosk_green", Vector2i(30, 36), true)
+	_prop("market_stall", Vector2i(24, 27), true)
+	_prop("barrel_pallet", Vector2i(17, 27), true)
+	_prop("iron_crate", Vector2i(20, 27), true)
+	_prop("potion_shelf", Vector2i(31, 27), true)
+	_prop("crate_stack", Vector2i(17, 37), true)
+	_prop("fuel_crate", Vector2i(31, 37), true)
+	_prop("signpost", Vector2i(22, 32), false)
+	_prop("holo_pedestal", Vector2i(32, 33), true)
+	_prop("brass_orrery", Vector2i(16, 33), true)
+	_prop("imperial_banner", Vector2i(21, 29), false)
+	_prop("imperial_banner", Vector2i(27, 29), false)
+	_prop("control_console", Vector2i(45, 12), true)
+	_prop("gothic_shrine", Vector2i(49, 12), true)
+	_prop("vault_door", Vector2i(81, 12), true)
+	_prop("bunk_bed", Vector2i(84, 37), true)
+	_prop("locked_footlocker", Vector2i(88, 37), true)
+	_prop("tavern_table", Vector2i(72, 41), true)
+	_prop("forge_brazier", Vector2i(76, 40), true)
+	_prop("medbay_cryopod", Vector2i(18, 44), true)
+	_prop("potion_shelf", Vector2i(21, 44), true)
+	# Dock vignettes along the hangar walls.
+	_prop("crate_stack", Vector2i(42, 58), true)
+	_prop("iron_crate", Vector2i(44, 58), true)
+	_prop("barrel_pallet", Vector2i(53, 58), true)
+	_prop("cargo_loader", Vector2i(40, 59), true)
+	_prop("crate_stack", Vector2i(56, 58), true)
+	_prop("fuel_crate", Vector2i(36, 59), true)
+	_prop("crate_stack", Vector2i(10, 56), true)
+	_prop("iron_crate", Vector2i(12, 56), true)
+	_prop("barrel_pallet", Vector2i(10, 58), true)
+	_prop("cargo_loader", Vector2i(14, 62), true)
+	_prop("fuel_crate", Vector2i(84, 56), true)
+	_prop("crate_stack", Vector2i(86, 58), true)
+	_prop("industrial_tank", Vector2i(88, 62), true)
+	_prop("mechanic_workbench", Vector2i(70, 66), true)
+	_prop("arc_coil_tower", Vector2i(80, 66), true)
+	_prop("crystal_cryotank", Vector2i(8, 66), true)
+	_prop("steam_grate", Vector2i(24, 64), false)
+	_prop("station_sparking_conduit", Vector2i(72, 56), false)
+	_prop("bulkhead_gate", Vector2i(47, 53), false)
+	_prop("station_bulkhead_door", Vector2i(47, 14), false)
+	_prop("station_bulkhead_door", Vector2i(79, 14), false)
+	_prop("station_bulkhead_door", Vector2i(9, 30), false)
+	_prop("station_bulkhead_door", Vector2i(9, 39), false)
+	_prop("station_bulkhead_door", Vector2i(9, 48), false)
+	_prop("station_bulkhead_door", Vector2i(20, 48), false)
+	_prop("station_bulkhead_door", Vector2i(74, 45), false)
+	# Lamps and signs sit on wall lines, not in the lane centers.
+	for lamp_tile in [Vector2i(16, 20), Vector2i(34, 20), Vector2i(52, 20), Vector2i(68, 20), Vector2i(16, 40), Vector2i(46, 40), Vector2i(62, 40), Vector2i(34, 50), Vector2i(60, 50), Vector2i(22, 56), Vector2i(74, 56), Vector2i(48, 18), Vector2i(46, 57), Vector2i(51, 57)]:
+		_prop("sodium_lamp", lamp_tile, false)
+		_light(lamp_tile, Color(1.0, 0.72, 0.32), 5.2)
+	for sign_tile in [Vector2i(18, 24), Vector2i(30, 24), Vector2i(46, 18), Vector2i(76, 16), Vector2i(36, 56), Vector2i(62, 56)]:
+		_prop("holo_sign", sign_tile, false)
+		_light(sign_tile, Color(0.35, 0.88, 1.0), 4.4)
+	_prop("station_wall_sconce", Vector2i(43, 8), false)
+	_prop("station_wall_sconce", Vector2i(51, 8), false)
+	_light(Vector2i(47, 10), Color(1.0, 0.7, 0.34), 5.0)
+	_light(Vector2i(78, 10), Color(0.4, 0.85, 1.0), 4.2)
+	_light(Vector2i(76, 40), Color(1.0, 0.5, 0.2), 4.6)
+	_light(Vector2i(80, 66), Color(0.35, 0.85, 1.0), 5.0)
+	_ship("frontier_gunship", Vector2i(38, 62))
+	_ship("starfighter_interceptor", Vector2i(44, 63))
+	_ship("cargo_hauler", Vector2i(55, 62))
+	_ship("rescue_dropship", Vector2i(60, 63))
+	_ship("salvage_tug", Vector2i(34, 64))
+	_ship("hover_tank", Vector2i(66, 61))
+	_container("plaza_locker", Vector2i(32, 31), ["bandage", "scrap_metal", "heavy_arc_hammer"])
+	_container("market_crate", Vector2i(16, 25), ["painkillers", "crossbow", "frontier_boarding_axe"])
+	portals[Vector2i(86, 42)] = {"zone": "apartment", "spawn": Vector2i(8, 16), "need_apartment": true}
+
+
+func _build_city_wall() -> void:
+	for x in range(2, 94):
+		_set_wall(Vector2i(x, 2))
+		if x < 44 or x > 51:
+			_set_wall(Vector2i(x, 53))
+		_set_wall(Vector2i(x, 69))
+	for y in range(2, 70):
+		_set_wall(Vector2i(2, y))
+		_set_wall(Vector2i(93, y))
+	# South bulkhead gate opens the hangar onto the concourse.
+	for x in range(44, 52):
+		_carve_tile(Vector2i(x, 53))
+		_door(Vector2i(x, 53), "city_gate")
+
+
+func _pack_hab_blocks() -> void:
+	var reserved: Array[Rect2i] = [
+		Rect2i(40, 3, 15, 17),
+		Rect2i(72, 4, 13, 15),
+		Rect2i(4, 22, 12, 29),
+		Rect2i(15, 22, 22, 20),
+		Rect2i(15, 41, 12, 11),
+		Rect2i(67, 35, 14, 13),
+		Rect2i(80, 32, 13, 15),
+		Rect2i(44, 15, 6, 38),
+		Rect2i(4, 20, 88, 2),
+		Rect2i(4, 49, 88, 4),
+	]
+	var sprites: Array[String] = [
+		"res://assets/environments/station/buildings/hab_rust.png",
+		"res://assets/environments/station/buildings/hab_slate.png",
+		"res://assets/environments/station/buildings/hab_bronze.png",
+	]
+	var n := 0
+	var y := 4
+	while y <= 46:
+		var row_h := 5 + (n % 2)
+		var x := 4 + (2 if (n % 2 == 1) else 0)
+		while x <= 86:
+			var w := 5 + (1 if n % 3 == 0 else 0)
+			if _can_stamp_hab(x, y, w, row_h, reserved):
+				_stamp_building("hab_%d" % n, sprites[n % 3], "", Vector2i(x, y), Vector2i(w, row_h), Vector2i(-1, -1), false, 1.02)
+				n += 1
+				x += w + 1
+			else:
+				x += 1
+		y += row_h + 1
+	# Fill leftover lots with smaller wings so the concourse stays packed.
+	for fy in range(4, 48):
+		for fx in range(4, 88):
+			for size in [Vector2i(5, 4), Vector2i(4, 4), Vector2i(4, 5)]:
+				if _can_stamp_hab(fx, fy, size.x, size.y, reserved):
+					_stamp_building("hab_fill_%d" % n, sprites[n % 3], "", Vector2i(fx, fy), size, Vector2i(-1, -1), false, 1.02)
+					n += 1
+					break
+
+
+func _can_stamp_hab(x: int, y: int, w: int, h: int, reserved: Array[Rect2i]) -> bool:
+	if x < 4 or y < 4 or x + w > 92 or y + h > 52:
+		return false
+	var rect := Rect2i(x, y, w, h)
+	for block in reserved:
+		if rect.intersects(block):
+			return false
+	for yy in range(y - 1, y + h + 1):
+		for xx in range(x - 1, x + w + 1):
+			if building_tiles.has(Vector2i(xx, yy)):
+				return false
+	return true
+
+
+func _stamp_building(id: String, sprite: String, cutaway: String, origin: Vector2i, size: Vector2i, door: Vector2i, enterable: bool, width_scale: float, max_height: float = 0.0) -> void:
+	buildings.append({
+		"id": id,
+		"sprite": sprite,
+		"cutaway": cutaway,
+		"origin": origin,
+		"size": size,
+		"door": door,
+		"width_scale": width_scale,
+		"max_height": max_height,
+		"open": false,
+	})
+	for y in range(origin.y, origin.y + size.y):
+		for x in range(origin.x, origin.x + size.x):
+			var tile := Vector2i(x, y)
+			building_tiles[tile] = id
+			var edge := x == origin.x or y == origin.y or x == origin.x + size.x - 1 or y == origin.y + size.y - 1
+			if enterable and not edge:
+				walkable[tile] = true
+				walls.erase(tile)
+				interiors[tile] = true
+			elif enterable and tile == door:
+				_door(tile, id)
+				interiors.erase(tile)
+			else:
+				_set_wall(tile)
+
+
+func _carve_tile(tile: Vector2i) -> void:
+	if not in_bounds(tile):
+		return
+	walkable[tile] = true
+	walls.erase(tile)
 
 
 func _build_apartment() -> void:
@@ -285,7 +432,7 @@ func _build_apartment() -> void:
 	_carve(2, 2, 29, 17, true)
 	spawn = Vector2i(8, 16)
 	_door(Vector2i(8, 17))
-	portals[Vector2i(8, 17)] = {"zone": "station", "spawn": Vector2i(8, 29)}
+	portals[Vector2i(8, 17)] = {"zone": "station", "spawn": Vector2i(86, 44)}
 	_npc("housing", Vector2i(6, 5))
 	_prop("bunk_bed", Vector2i(4, 4), true)
 	_prop("locked_footlocker", Vector2i(10, 4), true)
@@ -318,7 +465,7 @@ func _build_frontier() -> void:
 	_door(Vector2i(24, 28))
 	_carve(24, 27, 24, 28, false)
 	spawn = Vector2i(24, 34)
-	portals[Vector2i(24, 36)] = {"zone": "station", "spawn": Vector2i(41, 6), "shuttle": true}
+	portals[Vector2i(24, 36)] = {"zone": "station", "spawn": Vector2i(52, 61), "shuttle": true}
 	_npc("buyer", Vector2i(21, 32))
 	_npc("settler", Vector2i(27, 32))
 	_node("salvage_a", Vector2i(8, 16))
@@ -384,7 +531,7 @@ func _build_zuno() -> void:
 	_prop("zuno_obsidian_pillar", Vector2i(22, 4), true)
 	_prop("zuno_obsidian_pillar", Vector2i(26, 4), true)
 	spawn = Vector2i(24, 34)
-	portals[Vector2i(24, 36)] = {"zone": "station", "spawn": Vector2i(41, 6), "shuttle": true}
+	portals[Vector2i(24, 36)] = {"zone": "station", "spawn": Vector2i(52, 61), "shuttle": true}
 	_npc("zuno_scout", Vector2i(22, 32))
 	_enemy("zuno_raider_a", "brute_raider", Vector2i(10, 16), "zuno_patrol")
 	_enemy("zuno_hexer_a", "brute_hexer", Vector2i(12, 20), "zuno_patrol")

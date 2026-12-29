@@ -41,8 +41,8 @@ func _test_assets() -> void:
 	if missing.size() > 0:
 		_fail("Missing assets: %s" % ", ".join(missing))
 	var paths: PackedStringArray = GameData.collect_png_assets()
-	if paths.size() != 297:
-		_fail("Expected 297 concept assets, found %d" % paths.size())
+	if paths.size() != 335:
+		_fail("Expected 335 concept assets, found %d" % paths.size())
 	for path in paths:
 		var tex: Texture2D = load(path)
 		if tex == null:
@@ -132,7 +132,7 @@ func _test_character_creation_and_roam() -> void:
 	var after: Vector2i = roam.debug_player_tile()
 	if after == before:
 		_fail("Tile movement did not change player tile")
-	if roam.debug_path_to(Vector2i(25, 15)) < 0:
+	if roam.debug_path_to(Vector2i(47, 16)) <= 0:
 		_fail("Auto-path failed")
 	if roam.debug_visible_count() <= 0:
 		_fail("LOS / vision calculation produced no visible tiles")

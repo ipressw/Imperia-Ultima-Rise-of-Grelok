@@ -85,7 +85,7 @@ static func has_los(a: Vector2i, b: Vector2i, blocks: Callable) -> bool:
 	return true
 
 
-static func astar(start: Vector2i, goal: Vector2i, walkable: Callable, limit: int = 800) -> Array[Vector2i]:
+static func astar(start: Vector2i, goal: Vector2i, walkable: Callable, limit: int = 4000) -> Array[Vector2i]:
 	var path: Array[Vector2i] = []
 	if start == goal:
 		return path
