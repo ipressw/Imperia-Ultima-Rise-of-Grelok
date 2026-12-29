@@ -20,6 +20,7 @@ boot_splash/bg_color=Color(0.0235, 0.0275, 0.0392, 1)
 [autoload]
 
 GameData="*res://autoload/game_data.gd"
+Stoneshard="*res://autoload/stoneshard.gd"
 GameState="*res://autoload/game_state.gd"
 SaveManager="*res://autoload/save_manager.gd"
 

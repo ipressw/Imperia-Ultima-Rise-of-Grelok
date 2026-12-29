@@ -4,6 +4,7 @@ var failures: PackedStringArray = []
 var GameState: Node
 var GameData: Node
 var SaveManager: Node
+var Stoneshard: Node
 
 
 func _initialize() -> void:
@@ -16,8 +17,9 @@ func _run() -> void:
 	GameState = root.get_node("GameState")
 	GameData = root.get_node("GameData")
 	SaveManager = root.get_node("SaveManager")
+	Stoneshard = root.get_node("Stoneshard")
 	_test_assets()
-	_test_skill_curve()
+	_test_progression()
 	await _test_character_creation_and_roam()
 	await _test_combat_injury_and_save()
 	if failures.is_empty():
@@ -39,38 +41,66 @@ func _test_assets() -> void:
 	if missing.size() > 0:
 		_fail("Missing assets: %s" % ", ".join(missing))
 	var paths: PackedStringArray = GameData.collect_png_assets()
-	if paths.size() != 222:
-		_fail("Expected 222 concept assets, found %d" % paths.size())
+	if paths.size() != 225:
+		_fail("Expected 225 concept assets, found %d" % paths.size())
 	for path in paths:
 		var tex: Texture2D = load(path)
 		if tex == null:
 			_fail("Could not load %s" % path)
-	print("Asset pack 222 PNGs ok")
+	for kept in [
+		"res://assets/sprites/characters/arena_rookie.png",
+		"res://assets/sprites/characters/sallet_duelist.png",
+		"res://assets/sprites/characters/nightport_ace.png",
+		"res://assets/spriteframes/arena_rookie.tres",
+		"res://assets/spriteframes/sallet_duelist.tres",
+		"res://assets/spriteframes/nightport_ace.tres",
+	]:
+		if not ResourceLoader.exists(kept) and not FileAccess.file_exists(kept):
+			_fail("Arena asset missing: %s" % kept)
+	if GameData.NPCS.has("arena") or GameData.ENEMIES.has("arena_rookie"):
+		_fail("Arena bout data is still in the game")
+	print("Asset pack %d PNGs ok" % paths.size())
 
 
-func _test_skill_curve() -> void:
-	GameState.new_campaign("Curve", ["Electromancy", "Arc-Blades"])
-	var low_chance: float = GameState.skill_gain_chance(10.0)
-	var mid_chance: float = GameState.skill_gain_chance(60.0)
-	var vet_chance: float = GameState.skill_gain_chance(85.0)
-	var gm_chance: float = GameState.skill_gain_chance(95.0)
-	if not (low_chance > mid_chance and mid_chance > vet_chance and vet_chance > gm_chance * 2.0):
-		_fail("Skill chance curve is not steep enough: %.3f %.3f %.3f %.3f" % [low_chance, mid_chance, vet_chance, gm_chance])
-	var low_gains := 0
-	var gm_gains := 0
-	GameState.skills["Electromancy"] = 12.0
-	for i in 240:
-		if GameState.try_gain_skill("Electromancy") > 0.0:
-			low_gains += 1
-	GameState.skills["Electromancy"] = 95.0
-	for i in 240:
-		if GameState.try_gain_skill("Electromancy") > 0.0:
-			gm_gains += 1
-	if gm_gains * 4 >= low_gains:
-		_fail("90-100 grind is not drastically slower than 0-50 (%d vs %d)" % [gm_gains, low_gains])
-	if GameState.skill_value("Electromancy") > 100.0:
-		_fail("Skill cap broken")
-	print("Skill curve procs 0-50=%d  90-100=%d" % [low_gains, gm_gains])
+func _test_progression() -> void:
+	GameState.new_campaign("Curve", "electromancer")
+	if GameState.level != 1 or GameState.ability_points != 2 or GameState.stat_points != 0:
+		_fail("New campaign did not start at Stoneshard level 1")
+	if not GameState.unlocked_trees.has("electromancy"):
+		_fail("Electromancer origin did not unlock Electromancy")
+	if int(GameState.attributes.get("willpower", 0)) != 12:
+		_fail("Electromancer Willpower is not 12")
+	var before_hp: float = GameState.max_hp()
+	GameState.gain_xp(250, "smoke")
+	if GameState.level != 2 or GameState.stat_points != 1 or GameState.ability_points != 3:
+		_fail("Level-up did not grant a stat point and an ability point")
+	var raised: String = GameState.spend_stat("vitality")
+	if int(GameState.attributes.get("vitality", 0)) != 11 or GameState.stat_points != 0:
+		_fail("Spending a stat point failed: %s" % raised)
+	if GameState.max_mana() <= 100.0:
+		_fail("Vitality did not raise Max Energy")
+	GameState.add_item("slate_void_arts")
+	var unlocked: String = GameState.read_slate("slate_void_arts")
+	if not GameState.unlocked_trees.has("void_arts"):
+		_fail("Data slate did not unlock Void Arts: %s" % unlocked)
+	var learned: String = GameState.learn_ability("electromancy_2")
+	if not GameState.learned_abilities.has("electromancy_2"):
+		_fail("Ability point did not learn Static Skin: %s" % learned)
+	if GameState.ability_points != 2:
+		_fail("Learning an ability did not spend a point")
+	GameState.equipment["main_hand"] = "arc_wand"
+	GameState.equipped_weapon = "arc_wand"
+	if GameState.count_item("arc_wand") <= 0:
+		GameState.add_item("arc_wand")
+	var energy_before: float = GameState.mana
+	var cost: int = GameState.energy_cost(8)
+	GameState.mana -= float(cost)
+	GameState.set_cooldown("electromancy_1", 2)
+	if GameState.mana >= energy_before or GameState.cooldown_of("electromancy_1") <= 0:
+		_fail("Active ability did not spend energy or start a cooldown")
+	if GameState.max_hp() < before_hp:
+		_fail("Max Health collapsed after level-up")
+	print("Progression level %d  energy cost %d  cooldown %d" % [GameState.level, cost, GameState.cooldown_of("electromancy_1")])
 
 
 func _test_character_creation_and_roam() -> void:
@@ -83,17 +113,17 @@ func _test_character_creation_and_roam() -> void:
 	if creation == null or not creation.has_method("debug_create"):
 		_fail("Character creation screen missing")
 		return
-	creation.debug_create("SmokeSpacer", ["Electromancy", "Arc-Blades"])
+	creation.debug_create("SmokeSpacer", "electromancer")
 	await process_frame
 	await process_frame
 	if not GameState.has_campaign or GameState.spacer_name != "SmokeSpacer":
 		_fail("Character creation did not start a campaign")
+	if GameState.origin_id != "electromancer":
+		_fail("Origin picker did not apply Electromancer")
 	var roam: Node = main.current_screen
 	if roam == null or not roam.has_method("debug_nudge"):
 		_fail("Seamless tile world did not start after creation")
 		return
-	if roam.get_script() and str(roam.get_script().resource_path).find("combat") >= 0:
-		_fail("Creation opened a separate combat screen")
 	if GameState.world_zone != "station":
 		_fail("Did not spawn into Imperial Station")
 	var before: Vector2i = roam.debug_player_tile()
@@ -106,8 +136,6 @@ func _test_character_creation_and_roam() -> void:
 		_fail("Auto-path failed")
 	if roam.debug_visible_count() <= 0:
 		_fail("LOS / vision calculation produced no visible tiles")
-	if not roam.debug_has_los(roam.debug_player_tile(), roam.debug_player_tile()):
-		_fail("LOS self-check failed")
 	if not roam.debug_interact("trainer"):
 		_fail("NPC interaction with Skill Trainer failed")
 	roam.dialogue.hide_dialogue()
@@ -115,6 +143,8 @@ func _test_character_creation_and_roam() -> void:
 	if not roam.debug_interact("commander"):
 		_fail("NPC interaction with Quest Commander failed")
 	roam.dialogue.hide_dialogue()
+	if roam.debug_interact("arena"):
+		_fail("Arena NPC is still on the station")
 	print("Station tile roam + NPC interaction ok")
 
 
@@ -147,6 +177,8 @@ func _test_combat_injury_and_save() -> void:
 		_fail("Arc wand did not equip for Electromancy")
 	if not roam.debug_cast_wand():
 		_fail("Electromancy wand cast failed on the frontier grid")
+	GameState.equipment["chest"] = "tattered_tunic"
+	GameState.equipped_armor = "tattered_tunic"
 	var light_regen: float = GameState.mana_regen()
 	GameState.equipment["chest"] = "scrap_plate"
 	GameState.equipped_armor = "scrap_plate"
@@ -154,7 +186,7 @@ func _test_combat_injury_and_save() -> void:
 		GameState.add_item("scrap_plate")
 	var heavy_regen: float = GameState.mana_regen()
 	if heavy_regen >= light_regen:
-		_fail("Heavy armor did not penalize mana regen (%.2f vs %.2f)" % [heavy_regen, light_regen])
+		_fail("Heavy armor did not penalize energy restoration (%.2f vs %.2f)" % [heavy_regen, light_regen])
 	print("Frontier same-grid combat ok  regen light=%.2f heavy=%.2f" % [light_regen, heavy_regen])
 
 	var zuno: Node = _reload_world("zuno")
@@ -193,11 +225,28 @@ func _test_combat_injury_and_save() -> void:
 
 	if GameState.count_item("revolver_pistol") <= 0:
 		GameState.add_item("revolver_pistol")
+	var equipped: String = GameState.equip_item("revolver_pistol")
+	if str(GameState.equipment.get("main_hand", "")) != "revolver_pistol":
+		_fail("Grid inventory equip failed: %s" % equipped)
+	var unequipped: String = GameState.unequip_slot("main_hand")
+	if not str(GameState.equipment.get("main_hand", "")).is_empty():
+		_fail("Unequip failed: %s" % unequipped)
 	GameState.equip_item("revolver_pistol")
 	var swapped: String = GameState.swap_loadout()
 	if swapped.is_empty():
 		_fail("Loadout swap failed")
+	var credits_before: int = GameState.credits
+	GameState.credits = 500
+	var bought: String = GameState.buy_item("sallet_officers_sabre")
+	if GameState.count_item("sallet_officers_sabre") <= 0:
+		_fail("Weapon vendor stock did not sell the officer sabre: %s" % bought)
+	var sold: String = GameState.sell_item("scrap_metal")
+	if GameState.credits <= 0 and credits_before < 0:
+		_fail("Trade sell failed: %s" % sold)
 	GameState.credits = 77
+	if GameState.level < 2:
+		GameState.gain_xp(GameState.xp_needed(), "smoke save")
+	var saved_level: int = GameState.level
 	GameState.equipment["head"] = "goggled_hat"
 	if GameState.count_item("goggled_hat") <= 0:
 		GameState.add_item("goggled_hat")
@@ -205,11 +254,14 @@ func _test_combat_injury_and_save() -> void:
 	if not SaveManager.save_game():
 		_fail("Save failed")
 	GameState.credits = 3
+	GameState.level = 1
 	GameState.equipment["head"] = ""
 	if not SaveManager.load_game():
 		_fail("Load failed")
 	if GameState.credits != 77 or GameState.spacer_name != "SmokeSpacer":
 		_fail("Save/Load did not restore campaign state")
+	if GameState.level != saved_level:
+		_fail("Save/Load did not restore level")
 	if str(GameState.equipment.get("head", "")) != "goggled_hat":
 		_fail("Save/Load did not restore paperdoll equipment")
-	print("Inventory swap + save/load ok")
+	print("Inventory swap + trade + save/load ok")

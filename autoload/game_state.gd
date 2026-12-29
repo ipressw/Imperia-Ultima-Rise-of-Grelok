@@ -2,11 +2,29 @@ extends Node
 
 signal changed
 signal message(text: String)
-signal skill_gained(skill: String, amount: float, new_value: float)
+signal leveled_up(new_level: int)
 
 var has_campaign: bool = false
 var spacer_name: String = "Spacer"
 var player_sprite: String = "imperial_knight"
+var origin_id: String = "imperial_knight"
+var level: int = 1
+var xp: int = 0
+var stat_points: int = 0
+var ability_points: int = 2
+var attributes: Dictionary = {}
+var unlocked_trees: Array = []
+var learned_abilities: Array = []
+var discovered_zones: Array = []
+var backfire: Dictionary = {}
+var placements: Array = []
+var belt: Array = ["", "", "", ""]
+var hunger: float = 12.0
+var thirst: float = 10.0
+var fatigue: float = 8.0
+var intoxication: float = 0.0
+var morale: float = 70.0
+var sanity: float = 80.0
 var skills: Dictionary = {}
 var hp: float = 100.0
 var mana: float = 50.0
@@ -61,15 +79,31 @@ var world_turn: int = 0
 
 
 func _ready() -> void:
-	_reset_skills()
+	_reset_progression()
 	_reset_body()
 	_reset_equipment()
 
 
-func _reset_skills() -> void:
+func _reset_progression() -> void:
+	origin_id = "imperial_knight"
+	level = 1
+	xp = 0
+	stat_points = 0
+	ability_points = 2
+	attributes = {"strength": 10, "agility": 10, "perception": 10, "vitality": 10, "willpower": 10}
+	unlocked_trees.clear()
+	learned_abilities.clear()
+	discovered_zones.clear()
+	backfire.clear()
+	placements.clear()
+	belt = ["", "", "", ""]
+	hunger = 12.0
+	thirst = 10.0
+	fatigue = 8.0
+	intoxication = 0.0
+	morale = 70.0
+	sanity = 80.0
 	skills.clear()
-	for skill in GameData.SKILLS:
-		skills[skill] = 0.0
 
 
 func _reset_body() -> void:
@@ -88,8 +122,9 @@ func _reset_body() -> void:
 
 func _reset_equipment() -> void:
 	equipment = {
-		"head": "", "chest": "", "hands": "", "boots": "",
-		"main_hand": "", "off_hand": "", "backpack": "",
+		"head": "", "chest": "", "hands": "", "boots": "", "belt": "",
+		"ring1": "", "ring2": "", "amulet": "", "backpack": "",
+		"main_hand": "", "off_hand": "",
 	}
 	loadout_i = {"main_hand": "", "off_hand": ""}
 	loadout_ii = {"main_hand": "", "off_hand": ""}
@@ -98,17 +133,28 @@ func _reset_equipment() -> void:
 	equipped_armor = ""
 
 
-func new_campaign(p_name: String, starting_skills: Array) -> void:
+func new_campaign(p_name: String, origin: Variant = "imperial_knight") -> void:
 	has_campaign = true
 	spacer_name = p_name.strip_edges()
 	if spacer_name.is_empty():
 		spacer_name = "Spacer"
-	_reset_skills()
+	_reset_progression()
 	_reset_body()
 	_reset_equipment()
-	for skill in starting_skills:
-		skills[str(skill)] = GameData.STARTING_SKILL
-	player_sprite = GameData.player_sprite_for(starting_skills)
+	var origin_key := "imperial_knight"
+	if typeof(origin) == TYPE_STRING and Stoneshard.ORIGINS.has(str(origin)):
+		origin_key = str(origin)
+	elif typeof(origin) == TYPE_ARRAY:
+		origin_key = "electromancer"
+	origin_id = origin_key
+	var data: Dictionary = Stoneshard.origin(origin_id)
+	attributes = data.get("attributes", attributes).duplicate(true)
+	player_sprite = str(data.get("sprite", "imperial_knight"))
+	for tree_id in data.get("trees", []):
+		unlocked_trees.append(str(tree_id))
+	for ability_id in data.get("abilities", []):
+		learned_abilities.append(str(ability_id))
+	ability_points = 2
 	credits = 50
 	inventory.clear()
 	bank_credits = 0
@@ -141,12 +187,13 @@ func new_campaign(p_name: String, starting_skills: Array) -> void:
 	shield_turns = 0
 	cloak_turns = 0
 	world_turn = 0
-	hotbar = GameData.starter_hotbar_for(starting_skills)
-	var kit: Array = GameData.starter_kit_for(starting_skills)
+	hotbar = _hotbar_for_origin(origin_id)
+	var kit: Array = data.get("kit", [])
 	for item_id in kit:
 		add_item(str(item_id), false)
 	_auto_equip_from_inventory()
 	_sync_legacy_equipment()
+	_fill_belt()
 	recalc_vitals(true)
 	push_log("Welcome to the Imperial Space Station, %s. %s" % [spacer_name, GameData.CANON_INTRO])
 	changed.emit()
@@ -157,7 +204,24 @@ func to_dict() -> Dictionary:
 		"has_campaign": has_campaign,
 		"spacer_name": spacer_name,
 		"player_sprite": player_sprite,
-		"skills": skills.duplicate(true),
+		"origin_id": origin_id,
+		"level": level,
+		"xp": xp,
+		"stat_points": stat_points,
+		"ability_points": ability_points,
+		"attributes": attributes.duplicate(true),
+		"unlocked_trees": unlocked_trees.duplicate(true),
+		"learned_abilities": learned_abilities.duplicate(true),
+		"discovered_zones": discovered_zones.duplicate(true),
+		"backfire": backfire.duplicate(true),
+		"placements": placements.duplicate(true),
+		"belt": belt.duplicate(true),
+		"hunger": hunger,
+		"thirst": thirst,
+		"fatigue": fatigue,
+		"intoxication": intoxication,
+		"morale": morale,
+		"sanity": sanity,
 		"hp": hp,
 		"mana": mana,
 		"stamina": stamina,
@@ -212,16 +276,43 @@ func from_dict(data: Dictionary) -> void:
 	has_campaign = bool(data.get("has_campaign", false))
 	spacer_name = str(data.get("spacer_name", "Spacer"))
 	player_sprite = str(data.get("player_sprite", ""))
-	_reset_skills()
-	var saved_skills: Dictionary = data.get("skills", {})
-	for skill in GameData.SKILLS:
-		skills[skill] = clampf(float(saved_skills.get(skill, 0.0)), 0.0, GameData.SKILL_CAP)
+	_reset_progression()
+	origin_id = str(data.get("origin_id", "imperial_knight"))
+	if not Stoneshard.ORIGINS.has(origin_id):
+		origin_id = "imperial_knight"
+	level = clampi(int(data.get("level", 1)), 1, Stoneshard.LEVEL_CAP)
+	xp = maxi(0, int(data.get("xp", 0)))
+	stat_points = maxi(0, int(data.get("stat_points", 0)))
+	ability_points = maxi(0, int(data.get("ability_points", 0)))
+	var saved_attrs: Dictionary = data.get("attributes", {})
+	for attr in Stoneshard.ATTRIBUTES:
+		attributes[attr] = clampi(int(saved_attrs.get(attr, attributes.get(attr, 10))), 1, Stoneshard.ATTR_CAP)
+	unlocked_trees = _as_string_array(data.get("unlocked_trees", []))
+	learned_abilities = _as_string_array(data.get("learned_abilities", []))
+	discovered_zones = _as_string_array(data.get("discovered_zones", []))
+	backfire = data.get("backfire", {})
+	if typeof(backfire) != TYPE_DICTIONARY:
+		backfire = {}
+	placements = data.get("placements", [])
+	if typeof(placements) != TYPE_ARRAY:
+		placements = []
+	belt = _as_string_array(data.get("belt", ["", "", "", ""]))
+	while belt.size() < 4:
+		belt.append("")
+	hunger = float(data.get("hunger", 12.0))
+	thirst = float(data.get("thirst", 10.0))
+	fatigue = float(data.get("fatigue", 8.0))
+	intoxication = float(data.get("intoxication", 0.0))
+	morale = float(data.get("morale", 70.0))
+	sanity = float(data.get("sanity", 80.0))
 	if player_sprite.is_empty():
-		var chosen: Array = []
-		for skill in GameData.SKILLS:
-			if float(skills.get(skill, 0.0)) >= GameData.STARTING_SKILL:
-				chosen.append(skill)
-		player_sprite = GameData.player_sprite_for(chosen)
+		player_sprite = str(Stoneshard.origin(origin_id).get("sprite", "imperial_knight"))
+	if unlocked_trees.is_empty():
+		for tree_id in Stoneshard.origin(origin_id).get("trees", []):
+			unlocked_trees.append(str(tree_id))
+	if learned_abilities.is_empty():
+		for ability_id in Stoneshard.origin(origin_id).get("abilities", []):
+			learned_abilities.append(str(ability_id))
 	hp = float(data.get("hp", 100.0))
 	mana = float(data.get("mana", 50.0))
 	stamina = float(data.get("stamina", 80.0))
@@ -241,7 +332,7 @@ func from_dict(data: Dictionary) -> void:
 	active_loadout = int(data.get("active_loadout", 0))
 	hotbar = _as_string_array(data.get("hotbar", []))
 	if hotbar.size() < 9:
-		hotbar = GameData.starter_hotbar_for(["Electromancy", "Arc-Blades"])
+		hotbar = _hotbar_for_origin(origin_id)
 	cooldowns = data.get("cooldowns", {})
 	if typeof(cooldowns) != TYPE_DICTIONARY:
 		cooldowns = {}
@@ -291,6 +382,7 @@ func from_dict(data: Dictionary) -> void:
 	selected_part = str(data.get("selected_part", "torso"))
 	pending_encounter.clear()
 	_sync_legacy_equipment()
+	rebuild_placements()
 	prune_buffs()
 	recalc_vitals(false)
 	changed.emit()
@@ -342,94 +434,202 @@ func _as_string_array(value: Variant) -> Array:
 	return out
 
 
-func skill_value(skill: String) -> float:
-	return float(skills.get(skill, 0.0))
+func skill_value(_skill: String) -> float:
+	return 0.0
 
 
-func total_skills() -> float:
-	var total := 0.0
-	for skill in GameData.SKILLS:
-		total += skill_value(skill)
-	return total
+func derived_stats() -> Dictionary:
+	return Stoneshard.derived(attributes, _gear_snapshot())
 
 
-func skill_gain_chance(current: float) -> float:
-	if current >= GameData.SKILL_CAP:
-		return 0.0
-	if current < 50.0:
-		return 0.78
-	if current < 80.0:
-		return 0.40
-	if current < 90.0:
-		return 0.18
-	var t := clampf((current - 90.0) / 10.0, 0.0, 1.0)
-	return 0.07 * pow(0.12, t)
+func _gear_snapshot() -> Dictionary:
+	var protection := 0.0
+	var shield_block := 0.0
+	var shield_power := 0.0
+	var has_shield := false
+	var magic_power := 0.0
+	var max_health := 0.0
+	var max_energy := float(ship_data().get("mana_bonus", 0))
+	var weapon_accuracy := 0.0
+	for slot in equipment.keys():
+		var item_id := str(equipment.get(slot, ""))
+		if item_id.is_empty():
+			continue
+		var item: Dictionary = GameData.item(item_id)
+		protection += float(item.get("defense", 0))
+		magic_power += float(item.get("magic_power", 0))
+		max_health += float(item.get("max_health", 0))
+		if slot == "off_hand" and (item_id.find("buckler") >= 0 or str(item.get("equip", "")) == "off_hand"):
+			has_shield = true
+			shield_block = 12.0 + float(item.get("defense", 0))
+			shield_power = 6.0 + float(item.get("defense", 0))
+	var weapon: Dictionary = GameData.item(equipped_weapon)
+	var wclass := str(weapon.get("weapon_class", ""))
+	if wclass in ["rifle", "crossbow"]:
+		weapon_accuracy = 8.0
+	elif wclass in ["pistol"]:
+		weapon_accuracy = 4.0
+	elif wclass in ["heavy"]:
+		weapon_accuracy = -4.0
+	var other := 0
+	for ability_id in learned_abilities:
+		var ab: Dictionary = Stoneshard.ability(str(ability_id))
+		if bool(ab.get("magic", false)) and str(ab.get("tree", "")) != "electromancy":
+			other += 1
+	return {
+		"protection": protection,
+		"shield_block": shield_block,
+		"shield_power": shield_power,
+		"has_shield": has_shield,
+		"armor_weight": armor_weight(),
+		"magic_power": magic_power,
+		"max_health": max_health,
+		"max_energy": max_energy,
+		"weapon_accuracy": weapon_accuracy,
+		"other_school_spells": other,
+		"passives": Stoneshard.passive_bonuses(learned_abilities),
+	}
 
 
-func skill_gain_amount(current: float) -> float:
-	if current < 50.0:
-		return snappedf(randf_range(0.3, 0.5), 0.1)
-	if current < 80.0:
-		return snappedf(randf_range(0.1, 0.3), 0.1)
-	return 0.1
-
-
-func try_gain_skill(skill: String, force_roll: float = -1.0) -> float:
-	if not skills.has(skill):
-		return 0.0
-	var current := skill_value(skill)
-	var chance := skill_gain_chance(current)
-	var roll := force_roll if force_roll >= 0.0 else randf()
-	if roll > chance:
-		return 0.0
-	return gain_skill(skill, skill_gain_amount(current))
-
-
-func gain_skill(skill: String, amount: float = -1.0) -> float:
-	if not skills.has(skill):
-		return 0.0
-	if amount < 0.0:
-		amount = skill_gain_amount(skill_value(skill))
-	amount *= skill_gain_multiplier()
-	amount = snappedf(amount, 0.1)
-	var current := skill_value(skill)
-	if current >= GameData.SKILL_CAP:
-		return 0.0
-	var room_skill := GameData.SKILL_CAP - current
-	var room_total := GameData.TOTAL_SKILL_CAP - total_skills()
-	var gained := minf(amount, minf(room_skill, room_total))
-	gained = snappedf(gained, 0.1)
-	if gained <= 0.0:
-		return 0.0
-	skills[skill] = snappedf(current + gained, 0.1)
-	last_skill_gain = {"skill": skill, "amount": gained, "value": skills[skill]}
-	push_log("%s +%.1f  (%.1f)" % [skill, gained, skills[skill]])
-	skill_gained.emit(skill, gained, skills[skill])
+func spend_stat(attr: String) -> String:
+	if stat_points <= 0:
+		return "No stat points to spend."
+	if not attributes.has(attr):
+		return "Unknown attribute."
+	if int(attributes[attr]) >= Stoneshard.ATTR_CAP:
+		return "%s is already at the cap of 30." % Stoneshard.ATTR_LABELS.get(attr, attr)
+	attributes[attr] = int(attributes[attr]) + 1
+	stat_points -= 1
+	recalc_vitals(false)
 	changed.emit()
-	return gained
+	return "%s raised to %d." % [Stoneshard.ATTR_LABELS.get(attr, attr), int(attributes[attr])]
 
 
-func skill_gain_multiplier() -> float:
-	prune_buffs()
-	var mult := 1.0
-	for buff in buffs:
-		mult = maxf(mult, float(buff.get("skill_gain", 1.0)))
-	return mult
+func gain_xp(amount: int, reason: String = "") -> void:
+	if amount <= 0 or level >= Stoneshard.LEVEL_CAP:
+		return
+	xp += amount
+	if not reason.is_empty():
+		push_log("+%d XP  %s" % [amount, reason])
+	while level < Stoneshard.LEVEL_CAP and xp >= Stoneshard.xp_to_next(level):
+		xp -= Stoneshard.xp_to_next(level)
+		level += 1
+		stat_points += 1
+		ability_points += 1
+		push_log("Level %d. +1 Stat Point, +1 Ability Point." % level)
+		leveled_up.emit(level)
+	recalc_vitals(false)
+	changed.emit()
+
+
+func discover_zone(zone: String) -> void:
+	if zone.is_empty() or discovered_zones.has(zone):
+		return
+	discovered_zones.append(zone)
+	gain_xp(40, "Discovered %s" % str(GameData.ZONE_TITLES.get(zone, zone)))
+
+
+func unlock_tree(tree_id: String) -> String:
+	if not Stoneshard.TREES.has(tree_id):
+		return "Unknown ability tree."
+	if unlocked_trees.has(tree_id):
+		return "%s is already unlocked." % str(Stoneshard.tree(tree_id).get("name", tree_id))
+	unlocked_trees.append(tree_id)
+	changed.emit()
+	return "Unlocked %s." % str(Stoneshard.tree(tree_id).get("name", tree_id))
+
+
+func read_slate(item_id: String) -> String:
+	var item: Dictionary = GameData.item(item_id)
+	var tree_id := str(item.get("tree", ""))
+	if tree_id.is_empty():
+		return "That is not a data slate."
+	if count_item(item_id) <= 0:
+		return "You do not have that slate."
+	if unlocked_trees.has(tree_id):
+		return "%s is already unlocked." % str(Stoneshard.tree(tree_id).get("name", tree_id))
+	if not remove_item(item_id, 1):
+		return "You do not have that slate."
+	return unlock_tree(tree_id)
+
+
+func can_learn(ability_id: String) -> String:
+	var data: Dictionary = Stoneshard.ability(ability_id)
+	if data.is_empty():
+		return "Unknown ability."
+	if learned_abilities.has(ability_id):
+		return "Already learned."
+	var tree_id := str(data.get("tree", ""))
+	if not unlocked_trees.has(tree_id):
+		return "Read the %s data slate first." % str(Stoneshard.tree(tree_id).get("name", tree_id))
+	if ability_points <= 0:
+		return "No ability points left."
+	for req in data.get("requires", []):
+		if not learned_abilities.has(str(req)):
+			return "Learn the prerequisite ability first."
+	return ""
+
+
+func learn_ability(ability_id: String) -> String:
+	var problem := can_learn(ability_id)
+	if not problem.is_empty():
+		return problem
+	learned_abilities.append(ability_id)
+	ability_points -= 1
+	var data: Dictionary = Stoneshard.ability(ability_id)
+	if str(data.get("kind", "")) == "active":
+		_place_on_hotbar(ability_id)
+	recalc_vitals(false)
+	changed.emit()
+	return "Learned %s." % str(data.get("name", ability_id))
+
+
+func _place_on_hotbar(ability_id: String) -> void:
+	if hotbar.has(ability_id):
+		return
+	for i in hotbar.size():
+		if str(hotbar[i]).is_empty():
+			hotbar[i] = ability_id
+			return
+
+
+func assign_hotbar(index: int, ability_id: String) -> void:
+	if index < 0 or index >= hotbar.size():
+		return
+	if not ability_id.is_empty() and not learned_abilities.has(ability_id):
+		return
+	if not ability_id.is_empty() and str(Stoneshard.ability(ability_id).get("kind", "")) != "active":
+		return
+	hotbar[index] = ability_id
+	changed.emit()
+
+
+func _hotbar_for_origin(origin_key: String) -> Array:
+	var bar: Array = []
+	for ability_id in Stoneshard.origin(origin_key).get("abilities", []):
+		bar.append(str(ability_id))
+	while bar.size() < 9:
+		bar.append("")
+	return bar.slice(0, 9)
+
+
+func xp_needed() -> int:
+	return Stoneshard.xp_to_next(level)
 
 
 func max_hp() -> float:
-	var base := 80.0 + skill_value("Resilience") * 0.45 + skill_value("Tactics & Defense") * 0.35 + armor_defense() * 1.5
+	var base := float(derived_stats().get("max_health", 100.0))
 	base *= 1.0 - clampf(pain / 180.0, 0.0, 0.35)
 	base *= 0.55 + 0.45 * (part_integrity("torso") / 100.0)
 	return maxf(24.0, base)
 
 
 func max_mana() -> float:
-	return 36.0 + skill_value("Electromancy") * 0.7 + float(ship_data().get("mana_bonus", 0))
+	return float(derived_stats().get("max_energy", 100.0))
 
 
 func max_stamina() -> float:
-	return 70.0 + skill_value("Resilience") * 0.35 + skill_value("Tactics & Defense") * 0.2
+	return max_mana()
 
 
 func recalc_vitals(fill: bool) -> void:
@@ -466,6 +666,7 @@ func weapon_class() -> String:
 
 func weapon_damage() -> float:
 	var dmg := float(GameData.item(equipped_weapon).get("damage", 4))
+	dmg *= float(derived_stats().get("weapon_damage", 100.0)) / 100.0
 	dmg *= 0.65 + 0.35 * ((part_integrity("left_arm") + part_integrity("right_arm")) / 200.0)
 	if bool(limb_injury.get("left_arm", false)) or bool(limb_injury.get("right_arm", false)):
 		dmg *= 0.75
@@ -477,36 +678,58 @@ func weapon_range() -> int:
 
 
 func accuracy() -> float:
-	var acc := 0.78 + skill_value("Marksmanship") * 0.0015 + skill_value("Arc-Blades") * 0.001
+	var acc := float(derived_stats().get("accuracy", 80.0)) / 100.0
 	acc -= pain * 0.002
 	if bool(limb_injury.get("left_arm", false)) or bool(limb_injury.get("right_arm", false)):
 		acc -= 0.18
 	if daze > 0:
 		acc -= 0.2
-	return clampf(acc, 0.25, 0.97)
+	return clampf(acc, 0.25, 0.99)
 
 
 func has_wand() -> bool:
-	return weapon_class() == "wand"
+	return weapon_class() == "wand" or equipped_weapon == "twin_coil_arc_pistol"
 
 
 func mana_regen() -> float:
-	var regen := 4.0 + skill_value("Electromancy") * 0.04
-	match armor_weight():
-		"heavy":
-			regen *= 0.25
-		"medium":
-			regen *= 0.65
-		_:
-			regen *= 1.0
-	return maxf(1.0, regen)
+	var stats := derived_stats()
+	var restoration := float(stats.get("energy_restoration", 100.0))
+	var regen := max_mana() * 0.05 * (restoration / 100.0)
+	return maxf(0.4, regen)
 
 
 func energy_cost(base: int) -> int:
-	var cost := float(base)
+	var cost := float(base) * float(derived_stats().get("energy_cost", 100.0)) / 100.0
 	if part_integrity("head") < 50.0:
 		cost *= 1.35
 	return maxi(0, int(ceil(cost)))
+
+
+func cooldown_turns(base: int) -> int:
+	var scaled := float(base) * float(derived_stats().get("cooldown_duration", 100.0)) / 100.0
+	return maxi(0, int(ceil(scaled)))
+
+
+func spell_damage(base: float, tree_id: String) -> float:
+	var stats := derived_stats()
+	var power := float(stats.get("magic_power", 100.0)) / 100.0
+	var school := 1.0
+	if tree_id == "electromancy":
+		school += float(stats.get("electromantic_power", 0.0)) / 100.0
+	return base * power * school
+
+
+func roll_backfire(ability_id: String) -> bool:
+	var data: Dictionary = Stoneshard.ability(ability_id)
+	if not bool(data.get("magic", false)):
+		return false
+	var chance := float(derived_stats().get("backfire", 0.0)) + float(backfire.get(ability_id, 0.0))
+	var failed := randf() * 100.0 < chance
+	if failed:
+		backfire[ability_id] = float(backfire.get(ability_id, 0.0)) + 30.0
+	else:
+		backfire[ability_id] = maxf(0.0, float(backfire.get(ability_id, 0.0)) - 10.0)
+	return failed
 
 
 func move_turn_cost() -> int:
@@ -548,6 +771,7 @@ func credit_multiplier() -> float:
 
 func add_item(item_id: String, emit_change: bool = true) -> void:
 	_stack_into(inventory, item_id, 1)
+	rebuild_placements()
 	if emit_change:
 		changed.emit()
 
@@ -586,6 +810,7 @@ func _unstack(bag: Array, item_id: String, qty: int) -> bool:
 				bag.remove_at(i)
 			else:
 				entry["qty"] = have
+			rebuild_placements()
 			changed.emit()
 			return true
 	return false
@@ -695,7 +920,6 @@ func use_consumable(item_id: String, part: String = "") -> String:
 			return "None left."
 		bleeding[target] = 0
 		body[target] = minf(100.0, part_integrity(target) + 8.0)
-		try_gain_skill("Med-Tech")
 		changed.emit()
 		return "Bandaged %s. Bleeding stopped." % target.replace("_", " ")
 	if treat == "splint":
@@ -707,14 +931,12 @@ func use_consumable(item_id: String, part: String = "") -> String:
 			return "None left."
 		limb_injury[target] = false
 		body[target] = minf(100.0, part_integrity(target) + 35.0)
-		try_gain_skill("Med-Tech")
 		changed.emit()
 		return "Splinted %s." % target.replace("_", " ")
 	if treat == "pain":
 		if not remove_item(item_id, 1):
 			return "None left."
 		pain = maxf(0.0, pain - 40.0)
-		try_gain_skill("Med-Tech")
 		recalc_vitals(false)
 		changed.emit()
 		return "Painkillers dull the ache."
@@ -724,7 +946,6 @@ func use_consumable(item_id: String, part: String = "") -> String:
 	mana = minf(max_mana(), mana + float(data.get("mana", 0)))
 	stamina = minf(max_stamina(), stamina + float(data.get("stamina", 0)))
 	if item_id == "med_stim" or item_id == "trauma_kit":
-		try_gain_skill("Med-Tech")
 		pain = maxf(0.0, pain - 8.0)
 	changed.emit()
 	return "Used %s." % GameData.item_name(item_id)
@@ -786,7 +1007,10 @@ func tick_body() -> PackedStringArray:
 	for ability_id in cooldowns.keys():
 		cooldowns[ability_id] = maxi(0, int(cooldowns[ability_id]) - 1)
 	mana = minf(max_mana(), mana + mana_regen())
-	stamina = minf(max_stamina(), stamina + 3.0)
+	stamina = mana
+	hunger = minf(100.0, hunger + 0.15)
+	thirst = minf(100.0, thirst + 0.2)
+	fatigue = minf(100.0, fatigue + 0.12)
 	world_turn += 1
 	recalc_vitals(false)
 	changed.emit()
@@ -799,12 +1023,11 @@ func treat_part(item_id: String, part: String) -> String:
 
 
 func buy_item(item_id: String) -> String:
-	var price := GameData.vendor_price(item_id, skill_value("Mercantile"), true)
+	var price := GameData.vendor_price(item_id, 0.0, true)
 	if credits < price:
 		return "Not enough Imperial Credits."
 	credits -= price
 	add_item(item_id, false)
-	try_gain_skill("Mercantile")
 	changed.emit()
 	return "Purchased %s for %d CR." % [GameData.item_name(item_id), price]
 
@@ -814,28 +1037,34 @@ func sell_item(item_id: String) -> String:
 		return "Unequip that item before selling your last one."
 	if not remove_item(item_id, 1):
 		return "You do not have that item."
-	var price := GameData.vendor_price(item_id, skill_value("Mercantile"), false)
+	var price := GameData.vendor_price(item_id, 0.0, false)
 	credits += price
-	try_gain_skill("Mercantile")
 	changed.emit()
 	return "Sold %s for %d CR." % [GameData.item_name(item_id), price]
 
 
-func train_skill(skill: String) -> String:
-	var current := skill_value(skill)
-	if current >= GameData.TRAINER_CAP:
-		return "Trainers can only raise a skill to 30.0. Practice in the field beyond that."
-	if total_skills() >= GameData.TOTAL_SKILL_CAP:
-		return "Total skill cap of 700 reached."
-	var cost := 12 + int(current * 2.0)
-	if credits < cost:
-		return "Training costs %d CR." % cost
-	credits -= cost
-	var room := minf(1.0, GameData.TRAINER_CAP - current)
-	skills[skill] = snappedf(current + room, 0.1)
-	recalc_vitals(false)
+func buy_slate(tree_id: String) -> String:
+	var slate := Stoneshard.slate_id(tree_id)
+	if unlocked_trees.has(tree_id):
+		return "%s is already unlocked." % str(Stoneshard.tree(tree_id).get("name", tree_id))
+	var price := GameData.vendor_price(slate, 0.0, true)
+	if credits < price:
+		return "That data slate costs %d CR." % price
+	credits -= price
+	add_item(slate, false)
 	changed.emit()
-	return "Trained %s to %.1f for %d CR." % [skill, skills[skill], cost]
+	return "Bought %s for %d CR. Read it from the inventory." % [GameData.item_name(slate), price]
+
+
+func teach_tree(tree_id: String) -> String:
+	if unlocked_trees.has(tree_id):
+		return "%s is already unlocked." % str(Stoneshard.tree(tree_id).get("name", tree_id))
+	var price := 60
+	if credits < price:
+		return "Instruction costs %d CR." % price
+	credits -= price
+	unlock_tree(tree_id)
+	return "Venn unlocks %s for %d CR." % [str(Stoneshard.tree(tree_id).get("name", tree_id)), price]
 
 
 func deposit_credits(amount: int) -> String:
@@ -900,7 +1129,7 @@ func buy_apartment() -> String:
 	credits -= price
 	apartment_owned = true
 	changed.emit()
-	return "Personal Apartment purchased. Rest here for a stronger skill-gain buff and overflow storage."
+	return "Personal Apartment purchased. Rest here for full recovery and overflow storage."
 
 
 func apartment_store(item_id: String) -> String:
@@ -939,7 +1168,6 @@ func buy_ship(ship_id: String) -> String:
 	credits -= price
 	owned_ships.append(ship_id)
 	active_ship = ship_id
-	try_gain_skill("Astrogation")
 	recalc_vitals(false)
 	changed.emit()
 	return "Purchased the %s. Shuttle fares are waived while you own a ship." % data.get("name", ship_id)
@@ -987,7 +1215,6 @@ func travel_to_zone(zone: String) -> String:
 	player_y = 0.0
 	player_tx = 0
 	player_ty = 0
-	try_gain_skill("Astrogation")
 	hp = minf(max_hp(), hp + 8.0)
 	changed.emit()
 	if zone == "station":
@@ -1008,7 +1235,7 @@ func rest_lounge() -> String:
 	stamina = max_stamina()
 	pain = maxf(0.0, pain - 20.0)
 	changed.emit()
-	return "You rest in the Spaceport Lounge. Slight skill-gain buff for 1 hour."
+	return "You rest in the Spaceport Lounge. Health and Energy recover."
 
 
 func rest_apartment() -> String:
@@ -1018,7 +1245,7 @@ func rest_apartment() -> String:
 	recalc_vitals(true)
 	_reset_body()
 	changed.emit()
-	return "You rest in your apartment. Stronger skill-gain buff and full recovery."
+	return "You rest in your apartment. Full recovery."
 
 
 func rest_until_healed() -> String:
@@ -1072,6 +1299,7 @@ func accept_quest() -> String:
 	if quest_step > 0:
 		return "The Rise of Grelok bounty is already underway."
 	quest_step = 1
+	gain_xp(80, "Bounty accepted")
 	changed.emit()
 	return "Bounty accepted: Break Grelok's brute raiders on the Arid Frontier."
 
@@ -1094,11 +1322,13 @@ func note_combat_victory(encounter_id: String) -> void:
 			raider_packs_cleared += 1
 			if quest_step == 1 and raider_packs_cleared >= 2:
 				quest_step = 2
+				gain_xp(120, "Raider packs broken")
 				push_log("Quest updated: Salvage Relay Cores in Scrap Canyon.")
 		"relay_sentinels":
 			sentinels_cleared = true
 			if quest_step == 3:
 				quest_step = 4
+				gain_xp(150, "Relay silenced")
 				push_log("Quest updated: Storm Zuno Approach and break Grelok's citadel.")
 		"zuno_patrol":
 			push_log("Zuno patrol broken. The citadel still holds.")
@@ -1152,4 +1382,66 @@ func cooldown_of(ability_id: String) -> int:
 
 
 func set_cooldown(ability_id: String, turns: int) -> void:
-	cooldowns[ability_id] = turns
+	cooldowns[ability_id] = cooldown_turns(turns)
+
+
+func _fill_belt() -> void:
+	belt = ["", "", "", ""]
+	var slot := 0
+	for item_id in ["med_stim", "bandage", "splint", "painkillers", "mana_cell"]:
+		if slot >= belt.size():
+			break
+		if count_item(item_id) > 0:
+			belt[slot] = item_id
+			slot += 1
+
+
+func rebuild_placements() -> void:
+	placements.clear()
+	var occupied: Dictionary = {}
+	for entry in inventory:
+		var item_id := str(entry.get("id", ""))
+		var qty := int(entry.get("qty", 1))
+		for _n in qty:
+			var spot := _find_free_cell(item_id, occupied)
+			if spot.x < 0:
+				continue
+			var size: Vector2i = Stoneshard.footprint(item_id)
+			for y in size.y:
+				for x in size.x:
+					occupied[Vector2i(spot.x + x, spot.y + y)] = true
+			placements.append({"id": item_id, "x": spot.x, "y": spot.y, "w": size.x, "h": size.y})
+
+
+func _find_free_cell(item_id: String, occupied: Dictionary) -> Vector2i:
+	var size: Vector2i = Stoneshard.footprint(item_id)
+	for y in Stoneshard.GRID_H:
+		for x in Stoneshard.GRID_W:
+			if x + size.x > Stoneshard.GRID_W or y + size.y > Stoneshard.GRID_H:
+				continue
+			var free := true
+			for yy in size.y:
+				for xx in size.x:
+					if occupied.has(Vector2i(x + xx, y + yy)):
+						free = false
+			if free:
+				return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+
+func carry_weight() -> float:
+	var total := 0.0
+	for entry in inventory:
+		var item: Dictionary = GameData.item(str(entry.get("id", "")))
+		var w := str(item.get("weight", "light"))
+		var unit := 1.0
+		if w == "medium":
+			unit = 2.0
+		elif w == "heavy":
+			unit = 3.5
+		total += unit * float(entry.get("qty", 1))
+	return total
+
+
+func carry_capacity() -> float:
+	return 28.0 + float(attributes.get("strength", 10)) * 1.5

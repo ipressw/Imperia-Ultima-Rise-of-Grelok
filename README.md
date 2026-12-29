@@ -9,11 +9,11 @@ Pinned engine: **Godot 4.3.stable** (`4.3.stable.official`). Renderer: **Compati
 1. **Title** — New Campaign, Continue, Quit. Concept-art portraits on a tiled station deck.
 2. **Character Creation** — name your spacer and pick exactly **two** starting skills (50.0 each). Starter kit updates live.
 3. **Seamless tile world** — exploration and combat share one grid. Every step, strike, cast, item use, or wait advances a world turn.
-4. **Imperial Space Station** — walk Center Plaza, Trade Market, Hangar Bay, Housing, and Medbay / Cantina / Arena through connected doorways.
+4. **Imperial Space Station** — walk Center Plaza, Trade Market, Hangar Bay, Housing, and Medbay / Cantina through connected doorways.
 5. **Hangar shuttle** — Arid Frontier salvage, fauna, and brute patrols. Zuno Approach unlocks after the relay falls or a personal ship is registered.
 6. **Warlord Grelok** — volcanic Zuno citadel, hexers, and the Rise of Grelok bounty from Quest Commander Hale.
 
-Skills use a progressive Ultima-style curve: brisk gains from 0–50, slower mid and veteran bands, and a steep grind from 90.0 to Grandmaster 100.0. Caps remain **100.0** per skill and **700.0** total.
+Progression follows Stoneshard: XP levels, five attributes, and ability trees unlocked by data slates.
 
 Saves write to `user://savegame.json` (auto-save plus Menu → Manual Save).
 

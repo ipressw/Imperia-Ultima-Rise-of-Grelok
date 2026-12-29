@@ -23,8 +23,6 @@ var floaters: Array = []
 var turrets: Array = []
 var clouds: Array = []
 var instant: bool = false
-var arena_wager: int = 0
-var arena_id: String = ""
 
 
 func _ready() -> void:
@@ -39,6 +37,7 @@ func _ready() -> void:
 	_spawn_player()
 	_spawn_contents()
 	_refresh_vision()
+	GameState.discover_zone(game_map.zone_id)
 	if not GameState.intro_seen and game_map.zone_id == "station":
 		GameState.intro_seen = true
 		_set_status(GameData.CANON_INTRO)
@@ -119,7 +118,6 @@ func _build_ui() -> void:
 	dialogue = DialogueOverlay.new()
 	layer.add_child(dialogue)
 	dialogue.closed.connect(_on_dialogue_closed)
-	dialogue.request_arena.connect(_begin_arena)
 	dialogue.request_zone.connect(change_zone)
 	dialogue.status_text.connect(_set_status)
 
@@ -403,14 +401,6 @@ func _player_attack(foe: Dictionary) -> void:
 			dmg *= 1.45
 			GameState.cloak_turns = 0
 		_hurt_enemy(foe, dmg, true)
-		var skill := "Arc-Blades"
-		if GameState.weapon_class() == "blaster":
-			skill = "Marksmanship"
-		elif GameState.weapon_class() == "wand":
-			skill = "Electromancy"
-		var gained := GameState.try_gain_skill(skill)
-		if gained > 0.0:
-			_float("+%.1f %s" % [gained, skill], foe["actor"].position, UIKit.COBALT)
 	else:
 		_float("Miss", foe["actor"].position, UIKit.MUTED)
 	_end_player_turn()
@@ -423,19 +413,31 @@ func _use_hotbar(index: int) -> void:
 	var ability_id := str(GameState.hotbar[index])
 	if ability_id.is_empty():
 		return
-	var data: Dictionary = GameData.ABILITIES.get(ability_id, {})
+	var data: Dictionary = GameData.ability_data(ability_id)
 	if data.is_empty():
+		return
+	if not GameState.learned_abilities.has(ability_id):
+		_set_status("%s is not learned." % str(data.get("name", ability_id)))
 		return
 	if GameState.cooldown_of(ability_id) > 0:
 		_set_status("%s is cooling down." % str(data.get("name", ability_id)))
 		return
-	var cost := GameState.energy_cost(int(data.get("cost", 0)))
+	var cost := GameState.energy_cost(int(data.get("energy", data.get("cost", 0))))
 	if GameState.mana < float(cost):
 		_set_status("Not enough energy.")
 		return
-	if bool(data.get("needs_wand", false)) and not GameState.has_wand():
-		_set_status("Electromancy requires an electric wand or arc staff.")
+	var need := str(data.get("weapon", ""))
+	if need == "wand" and not GameState.has_wand():
+		_set_status("That art needs a wand or arc staff.")
 		return
+	if need == "shield" and str(GameState.equipment.get("off_hand", "")).is_empty():
+		_set_status("Shield abilities need a shield in the off hand.")
+		return
+	if not need.is_empty() and need != "wand" and need != "shield":
+		var held := Stoneshard.weapon_tree_for(GameState.weapon_class())
+		if held != str(data.get("tree", "")):
+			_set_status("%s needs its matching weapon." % str(data.get("name", ability_id)))
+			return
 	var rng := int(data.get("range", 0))
 	if rng <= 0:
 		_resolve_ability(ability_id, player_tile)
@@ -445,62 +447,69 @@ func _use_hotbar(index: int) -> void:
 
 
 func _resolve_ability(ability_id: String, tile: Vector2i) -> void:
-	var data: Dictionary = GameData.ABILITIES.get(ability_id, {})
+	var data: Dictionary = GameData.ability_data(ability_id)
 	if data.is_empty():
 		return
 	busy = true
-	var cost := GameState.energy_cost(int(data.get("cost", 0)))
+	var cost := GameState.energy_cost(int(data.get("energy", data.get("cost", 0))))
 	GameState.mana = maxf(0.0, GameState.mana - float(cost))
 	GameState.set_cooldown(ability_id, int(data.get("cooldown", 0)))
+	if GameState.roll_backfire(ability_id):
+		var backlash := float(cost)
+		GameState.apply_hit(backlash, "torso", false)
+		_float("Backfire", player_actor.position, UIKit.DANGER)
+		_set_status("%s backfires." % str(data.get("name", ability_id)))
+		_end_player_turn()
+		busy = false
+		if hud:
+			hud.refresh()
+		return
 	if not instant:
 		await player_actor.play_cast()
-	_spawn_fx(ability_id, player_actor.position, Grid.tile_to_world(tile))
-	match ability_id:
+	_spawn_fx(str(data.get("icon", ability_id)), player_actor.position, Grid.tile_to_world(tile))
+	var power := GameState.spell_damage(float(data.get("damage", 10)), str(data.get("tree", "")))
+	if not bool(data.get("magic", false)):
+		power = maxf(float(data.get("damage", 8)), GameState.weapon_damage() * 0.85)
+	match str(data.get("effect", ability_id)):
 		"knockback":
 			_ability_knockback(tile)
 		"cleave":
 			_ability_cleave()
-		"chain_lightning":
-			_ability_chain(tile)
-		"arc_beam":
-			_ability_beam(tile)
-		"energy_shield":
+		"chain":
+			_ability_chain_power(tile, power)
+		"beam":
+			_ability_beam_power(tile, power)
+		"bolt", "strike":
+			_ability_hit_tile(tile, power)
+		"shield":
 			GameState.shield_turns = 4
-			_set_status("Energy shield humming.")
-		"flame_jet":
-			_ability_cone(tile, 11.0, true)
-		"acid_cloud":
-			clouds.append({"tile": tile, "turns": 3, "damage": 6.0})
-			_ability_hit_tile(tile, 8.0)
-		"void_vortex":
+			_set_status("Shield raised.")
+		"cone":
+			_ability_cone(tile, power, true)
+		"cloud":
+			clouds.append({"tile": tile, "turns": 3, "damage": power * 0.45})
+			_ability_hit_tile(tile, power)
+		"vortex":
 			_ability_vortex(tile)
-		"frost_spikes":
-			_ability_hit_tile(tile, 12.0)
-			var foe := _enemy_at(tile)
-			if not foe.is_empty():
-				foe["daze"] = 1
-				if foe["actor"] and foe["actor"].has_method("play_dazed"):
-					foe["actor"].play_dazed()
-		"shadow_cloak":
+			_ability_hit_tile(tile, power)
+		"cloak":
 			GameState.cloak_turns = 4
-			_set_status("Shadow cloak settles.")
-		"solar_burst":
-			_ability_ring(player_tile, 2, 13.0)
-		"auto_turret":
+			_set_status("Cloak settles.")
+		"ring":
+			_ability_ring(player_tile, maxi(1, int(data.get("range", 1))), power)
+		"turret":
 			turrets.append({"tile": tile, "turns": 6})
 			_set_status("Auto-turret deployed.")
-		"shockwave_ring":
-			_ability_ring(player_tile, 1, 9.0)
-			_ability_knock_ring()
-		"medkit_heal":
-			GameState.hp = minf(GameState.max_hp(), GameState.hp + 24.0)
+		"heal":
+			var heal := 18.0 + float(GameState.derived_stats().get("healing_efficiency", 100.0)) * 0.06
+			GameState.hp = minf(GameState.max_hp(), GameState.hp + heal)
 			GameState.pain = maxf(0.0, GameState.pain - 12.0)
 			_float("+HP", player_actor.position, UIKit.OK)
+		"buff":
+			GameState.shield_turns = maxi(GameState.shield_turns, 2)
+			_set_status("%s takes hold." % str(data.get("name", ability_id)))
 		_:
-			_ability_hit_tile(tile, 10.0)
-	var gained := GameState.try_gain_skill(str(data.get("skill", "Tactics & Defense")))
-	if gained > 0.0:
-		_float("+%.1f" % gained, player_actor.position, UIKit.COBALT)
+			_ability_hit_tile(tile, power)
 	_end_player_turn()
 	busy = false
 	if hud:
@@ -535,13 +544,42 @@ func _ability_cleave() -> void:
 			_hurt_enemy(foe, GameState.weapon_damage() * 0.85, true)
 
 
+func _ability_chain_power(tile: Vector2i, power: float) -> void:
+	var first := _enemy_at(tile)
+	if first.is_empty():
+		first = _nearest_enemy(tile, 2)
+	if first.is_empty():
+		return
+	_hurt_enemy(first, power, false)
+	var hops := 0
+	for foe in enemies:
+		if hops >= 2:
+			break
+		if not bool(foe.get("alive", false)) or foe == first:
+			continue
+		if Grid.chebyshev(first["tile"], foe["tile"]) <= 3:
+			_spawn_fx("chain_lightning", first["actor"].position, foe["actor"].position)
+			_hurt_enemy(foe, power * 0.75, false)
+			hops += 1
+
+
+func _ability_beam_power(tile: Vector2i, power: float) -> void:
+	var line := Grid.bresenham(player_tile, tile)
+	for step in line:
+		if step == player_tile:
+			continue
+		if game_map.blocks_los(step):
+			break
+		_ability_hit_tile(step, power)
+
+
 func _ability_chain(tile: Vector2i) -> void:
 	var first := _enemy_at(tile)
 	if first.is_empty():
 		first = _nearest_enemy(tile, 2)
 	if first.is_empty():
 		return
-	_hurt_enemy(first, 14.0 + GameState.skill_value("Electromancy") * 0.08, false)
+	_hurt_enemy(first, GameState.spell_damage(12.0, "electromancy"), false)
 	var hops := 0
 	for foe in enemies:
 		if hops >= 2:
@@ -561,7 +599,7 @@ func _ability_beam(tile: Vector2i) -> void:
 			continue
 		if game_map.blocks_los(step):
 			break
-		_ability_hit_tile(step, 13.0 + GameState.skill_value("Electromancy") * 0.06)
+		_ability_hit_tile(step, GameState.spell_damage(11.0, "electromancy"))
 
 
 func _ability_cone(tile: Vector2i, dmg: float, pain: bool) -> void:
@@ -642,8 +680,17 @@ func _kill_enemy(foe: Dictionary) -> void:
 	var credits := int(round(float(foe["stats"].get("credits", 8)) * GameState.credit_multiplier()))
 	GameState.credits += credits
 	GameState.add_item("scrap_metal")
+	var xp_gain := int(foe["stats"].get("xp", 28))
+	if bool(foe["stats"].get("boss", false)):
+		xp_gain = 220
+	GameState.gain_xp(xp_gain, str(foe["stats"].get("name", "Kill")))
 	if randf() < 0.25:
 		GameState.add_item("bandage")
+	if randf() < 0.08:
+		var trees: Array = Stoneshard.TREES.keys()
+		var tree_id := str(trees[randi() % trees.size()])
+		GameState.add_item(Stoneshard.slate_id(tree_id))
+		_set_status("A data slate dropped.")
 	loot_piles.append({"tile": foe["tile"], "credits": credits})
 	_float("+%d CR" % credits, foe["actor"].position, UIKit.AMBER)
 	if not instant and foe["actor"]:
@@ -651,16 +698,7 @@ func _kill_enemy(foe: Dictionary) -> void:
 	elif foe["actor"]:
 		foe["actor"].visible = false
 	_check_encounter_clear(encounter)
-	if arena_id != "" and encounter.begins_with("arena"):
-		GameState.credits += arena_wager * 2
-		if arena_id in ["arena_duelist", "arena_ace"] and GameState.count_item("sallet_officers_sabre") <= 0:
-			GameState.add_item("sallet_officers_sabre")
-			_set_status("Arena victory. Wager paid %d CR. Officer's sabre awarded." % (arena_wager * 2))
-		else:
-			_set_status("Arena victory. Wager paid %d CR." % (arena_wager * 2))
-		arena_id = ""
-		arena_wager = 0
-	elif game_map.zone_id == "zuno" and randf() < 0.22:
+	if game_map.zone_id == "zuno" and randf() < 0.22:
 		GameState.add_item("zuno_slag_greatsword")
 		_set_status("Zuno slag greatsword recovered.")
 	GameState.changed.emit()
@@ -949,14 +987,14 @@ func _open_container(prop: Dictionary) -> void:
 
 
 func _salvage() -> void:
-	var skill := GameState.skill_value("Salvage & Mining")
 	var roll := randf() * 100.0
-	GameState.try_gain_skill("Salvage & Mining")
-	if roll < 18.0 + skill * 0.4:
+	var perception := int(GameState.attributes.get("perception", 10))
+	if roll < 18.0 + float(perception) * 0.6:
 		GameState.add_item("energy_core")
 		GameState.note_salvage_core()
+		GameState.gain_xp(12, "Salvage")
 		_set_status("Energy Core recovered.")
-	elif roll < 70.0 + skill * 0.2:
+	elif roll < 70.0 + float(perception) * 0.4:
 		GameState.add_item("scrap_metal")
 		GameState.add_item("scrap_metal")
 		_set_status("Salvage haul: Scrap Metal x2.")
@@ -1006,15 +1044,6 @@ func change_zone(next_zone: String, spawn_tile: Vector2i = Vector2i(-1, -1)) -> 
 	GameState.player_y = 0.0
 	SaveManager.autosave()
 	get_tree().get_first_node_in_group("main").show_free_roam()
-
-
-func _begin_arena(enemy_id: String, wager: int) -> void:
-	arena_id = enemy_id
-	arena_wager = wager
-	var tile := _open_tile_near(player_tile)
-	_spawn_enemy({"key": "arena_%s_%d" % [enemy_id, GameState.world_turn], "id": enemy_id, "tile": tile, "encounter": "arena_%s" % enemy_id})
-	_set_status("Arena bout begins on the same deck.")
-	_refresh_vision()
 
 
 func _player_died() -> void:

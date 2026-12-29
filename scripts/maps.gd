@@ -196,7 +196,7 @@ func _build_station() -> void:
 	_carve(34, 2, 49, 14, false)
 	# Housing
 	_carve(2, 21, 17, 33, true)
-	# Medbay / Cantina / Arena
+	# Medbay / Cantina
 	_carve(34, 21, 49, 33, true)
 	# Corridors
 	_carve(17, 7, 20, 9, false)
@@ -226,7 +226,6 @@ func _build_station() -> void:
 	_npc("hangar_clerk", Vector2i(37, 8))
 	_npc("housing", Vector2i(5, 24))
 	_npc("apartment_door", Vector2i(8, 30))
-	_npc("arena", Vector2i(44, 24))
 	_npc("lounge", Vector2i(38, 30))
 	_prop("imperial_banner", Vector2i(22, 13), false)
 	_prop("imperial_banner", Vector2i(29, 13), false)

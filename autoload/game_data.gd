@@ -1,10 +1,7 @@
 extends Node
 
 const GODOT_PIN := "4.3.stable"
-const SKILL_CAP := 100.0
-const TOTAL_SKILL_CAP := 700.0
-const STARTING_SKILL := 50.0
-const TRAINER_CAP := 30.0
+const LEVEL_CAP := 30
 const TILE := 64
 const VISION := 9
 const HUMANOID_HEIGHT := 88.0
@@ -361,22 +358,22 @@ const ALL_ASSET_PATHS: Array[String] = [
 
 const ITEMS := {
 	"serrated_blade": {
-		"name": "Serrated Blade", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"name": "Serrated Blade", "slot": "weapon", "equip": "main_hand", "weapon_class": "sword",
 		"damage": 11, "defense": 0, "weight": "light", "price": 40, "range": 1, "icon": "serrated_blade",
 		"desc": "A toothed frontier blade. Honest steel for close work.",
 	},
 	"arc_baton": {
-		"name": "Arc Baton", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"name": "Arc Baton", "slot": "weapon", "equip": "main_hand", "weapon_class": "sword",
 		"damage": 12, "defense": 0, "weight": "light", "price": 55, "range": 1, "icon": "arc_baton",
 		"desc": "Station warden baton that snaps with cobalt current.",
 	},
 	"wrench_hammer": {
-		"name": "Wrench Hammer", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"name": "Wrench Hammer", "slot": "weapon", "equip": "main_hand", "weapon_class": "mace",
 		"damage": 13, "defense": 0, "weight": "medium", "price": 48, "range": 1, "icon": "wrench_hammer",
 		"desc": "Hangar tool turned weapon. Heavy, blunt, reliable.",
 	},
 	"steam_cleaver": {
-		"name": "Steam Cleaver", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"name": "Steam Cleaver", "slot": "weapon", "equip": "main_hand", "weapon_class": "sword",
 		"damage": 16, "defense": 0, "weight": "medium", "price": 180, "range": 1, "icon": "steam_cleaver",
 		"desc": "Pressurized cleaver that vents scalding steam on impact.",
 	},
@@ -386,17 +383,17 @@ const ITEMS := {
 		"desc": "Two-handed staff. Electromancy channels cleanly through the coil.",
 	},
 	"revolver_pistol": {
-		"name": "Revolver Pistol", "slot": "weapon", "equip": "main_hand", "weapon_class": "blaster",
+		"name": "Revolver Pistol", "slot": "weapon", "equip": "main_hand", "weapon_class": "pistol",
 		"damage": 12, "defense": 0, "weight": "light", "price": 50, "range": 5, "icon": "revolver_pistol",
 		"desc": "Six-shot sidearm. Loud, simple, still lethal.",
 	},
 	"sawed_off_shotgun": {
-		"name": "Sawed-Off Shotgun", "slot": "weapon", "equip": "main_hand", "weapon_class": "blaster",
+		"name": "Sawed-Off Shotgun", "slot": "weapon", "equip": "main_hand", "weapon_class": "heavy",
 		"damage": 18, "defense": 0, "weight": "medium", "price": 190, "range": 3, "icon": "sawed_off_shotgun",
 		"desc": "Short barrel scattergun. Brutal inside three tiles.",
 	},
 	"crossbow": {
-		"name": "Crossbow", "slot": "weapon", "equip": "main_hand", "weapon_class": "blaster",
+		"name": "Crossbow", "slot": "weapon", "equip": "main_hand", "weapon_class": "crossbow",
 		"damage": 14, "defense": 0, "weight": "light", "price": 70, "range": 6, "icon": "crossbow",
 		"desc": "Quiet frontier crossbow. Favored by canyon scouts.",
 	},
@@ -406,17 +403,17 @@ const ITEMS := {
 		"desc": "Starter electromancy wand. Required to cast arc-magic.",
 	},
 	"scoped_rifle": {
-		"name": "Scoped Rifle", "slot": "weapon", "equip": "main_hand", "weapon_class": "blaster",
+		"name": "Scoped Rifle", "slot": "weapon", "equip": "main_hand", "weapon_class": "rifle",
 		"damage": 20, "defense": 0, "weight": "medium", "price": 260, "range": 8, "icon": "scoped_rifle",
 		"desc": "Long-glass rifle for open desert lanes.",
 	},
 	"molten_pickaxe": {
-		"name": "Molten Pickaxe", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"name": "Molten Pickaxe", "slot": "weapon", "equip": "main_hand", "weapon_class": "axe",
 		"damage": 17, "defense": 0, "weight": "medium", "price": 160, "range": 1, "icon": "molten_pickaxe",
 		"desc": "Mining pick quenched in Zuno slag.",
 	},
 	"curved_dagger": {
-		"name": "Curved Dagger", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"name": "Curved Dagger", "slot": "weapon", "equip": "main_hand", "weapon_class": "dagger",
 		"damage": 9, "defense": 0, "weight": "light", "price": 32, "range": 1, "icon": "curved_dagger",
 		"desc": "Light curved knife. Fast, quiet, easy to hide.",
 	},
@@ -536,7 +533,7 @@ const ITEMS := {
 		"desc": "Columns of debts, favors, and bazaar prices.",
 	},
 	"siegebreaker_axe": {
-		"name": "Siegebreaker Cleaver", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"name": "Siegebreaker Cleaver", "slot": "weapon", "equip": "main_hand", "weapon_class": "axe",
 		"damage": 28, "defense": 0, "weight": "heavy", "price": 2200, "range": 1, "icon": "siegebreaker_cleaver",
 		"desc": "Citadel cleaver recovered from Grelok's vault.",
 	},
@@ -546,52 +543,52 @@ const ITEMS := {
 		"desc": "Command-issue staff tuned to cobalt arc harmonics.",
 	},
 	"frontier_boarding_axe": {
-		"name": "Frontier Boarding Axe", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"name": "Frontier Boarding Axe", "slot": "weapon", "equip": "main_hand", "weapon_class": "axe",
 		"damage": 14, "defense": 0, "weight": "medium", "price": 88, "range": 1, "icon": "frontier_boarding_axe",
 		"desc": "Short haft and a hooked bit. Made for hatch fights.",
 	},
 	"heavy_arc_hammer": {
-		"name": "Heavy Arc Hammer", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"name": "Heavy Arc Hammer", "slot": "weapon", "equip": "main_hand", "weapon_class": "mace",
 		"damage": 16, "defense": 0, "weight": "heavy", "price": 150, "range": 1, "icon": "heavy_arc_hammer",
 		"desc": "Shop hammer with a live coil in the head.",
 	},
 	"imperial_repeating_carbine": {
-		"name": "Imperial Repeating Carbine", "slot": "weapon", "equip": "main_hand", "weapon_class": "blaster",
+		"name": "Imperial Repeating Carbine", "slot": "weapon", "equip": "main_hand", "weapon_class": "rifle",
 		"damage": 17, "defense": 0, "weight": "medium", "price": 210, "range": 6, "icon": "imperial_repeating_carbine",
 		"desc": "Station-issue repeater. Steady fire down a corridor.",
 	},
 	"plasma_torch_lance": {
-		"name": "Plasma Torch Lance", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"name": "Plasma Torch Lance", "slot": "weapon", "equip": "main_hand", "weapon_class": "polearm",
 		"damage": 15, "defense": 0, "weight": "medium", "price": 145, "range": 2, "icon": "plasma_torch_lance",
 		"desc": "Cutting lance that reaches one tile past a normal swing.",
 	},
 	"sallet_officers_sabre": {
-		"name": "Sallet Officer's Sabre", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"name": "Sallet Officer's Sabre", "slot": "weapon", "equip": "main_hand", "weapon_class": "sword",
 		"damage": 15, "defense": 0, "weight": "light", "price": 130, "range": 1, "icon": "sallet_officers_sabre",
-		"desc": "Arena officer's blade. Light, balanced, and prize-won.",
+		"desc": "A balanced officer's sabre, sold in the station market.",
 	},
 	"scavenger_harpoon_crossbow": {
-		"name": "Scavenger Harpoon Crossbow", "slot": "weapon", "equip": "main_hand", "weapon_class": "blaster",
+		"name": "Scavenger Harpoon Crossbow", "slot": "weapon", "equip": "main_hand", "weapon_class": "crossbow",
 		"damage": 15, "defense": 0, "weight": "medium", "price": 110, "range": 6, "icon": "scavenger_harpoon_crossbow",
 		"desc": "Cable-fed harpoon bow used to pin canyon salvage.",
 	},
 	"scrap_flak_cannon": {
-		"name": "Scrap Flak Cannon", "slot": "weapon", "equip": "main_hand", "weapon_class": "blaster",
+		"name": "Scrap Flak Cannon", "slot": "weapon", "equip": "main_hand", "weapon_class": "heavy",
 		"damage": 19, "defense": 0, "weight": "heavy", "price": 230, "range": 3, "icon": "scrap_flak_cannon",
 		"desc": "Short-range flak tube welded from hangar scrap.",
 	},
 	"twin_coil_arc_pistol": {
-		"name": "Twin-Coil Arc Pistol", "slot": "weapon", "equip": "main_hand", "weapon_class": "wand",
+		"name": "Twin-Coil Arc Pistol", "slot": "weapon", "equip": "main_hand", "weapon_class": "pistol",
 		"damage": 13, "defense": 0, "weight": "light", "price": 95, "range": 5, "icon": "twin_coil_arc_pistol",
 		"desc": "Sidearm with paired coils. Channels electromancy.",
 	},
 	"voltaic_halberd": {
-		"name": "Voltaic Halberd", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"name": "Voltaic Halberd", "slot": "weapon", "equip": "main_hand", "weapon_class": "polearm",
 		"damage": 16, "defense": 0, "weight": "medium", "price": 175, "range": 2, "icon": "voltaic_halberd",
 		"desc": "Long polearm that carries a voltaic edge.",
 	},
 	"zuno_slag_greatsword": {
-		"name": "Zuno Slag Greatsword", "slot": "weapon", "equip": "main_hand", "weapon_class": "blade",
+		"name": "Zuno Slag Greatsword", "slot": "weapon", "equip": "main_hand", "weapon_class": "sword",
 		"damage": 19, "defense": 0, "weight": "heavy", "price": 250, "range": 1, "icon": "zuno_slag_greatsword",
 		"desc": "Citadel greatsword quenched in Zuno slag.",
 	},
@@ -697,6 +694,7 @@ const VENDORS := {
 			"revolver_pistol", "sawed_off_shotgun", "crossbow", "scoped_rifle", "molten_pickaxe",
 			"frontier_boarding_axe", "imperial_repeating_carbine", "scavenger_harpoon_crossbow",
 			"scrap_flak_cannon", "plasma_torch_lance", "voltaic_halberd", "heavy_arc_hammer",
+			"sallet_officers_sabre",
 		],
 	},
 	"armor": {
@@ -753,73 +751,55 @@ const QUEST_STEPS := [
 
 const ENEMIES := {
 	"brute_raider": {
-		"name": "Brute Raider", "hp": 38, "damage": 9, "speed": 10, "credits": 18,
-		"xp_skill": "Marksmanship", "sprite": "brute_raider", "move": 3, "attack_range": 1, "vision": 7,
+		"name": "Brute Raider", "hp": 42, "damage": 11, "speed": 10, "credits": 18,
+		"xp": 28, "xp_skill": "Marksmanship", "sprite": "brute_raider", "move": 3, "attack_range": 1, "vision": 7,
 	},
 	"brute_hexer": {
 		"name": "Brute Hexer", "hp": 32, "damage": 12, "speed": 11, "credits": 22,
-		"xp_skill": "Electromancy", "sprite": "brute_hexer", "move": 3, "attack_range": 4, "vision": 8, "caster": true,
+		"xp": 28, "xp_skill": "Electromancy", "sprite": "brute_hexer", "move": 3, "attack_range": 4, "vision": 8, "caster": true,
 	},
 	"mutant_brute": {
-		"name": "Mutant Brute", "hp": 62, "damage": 13, "speed": 8, "credits": 26,
-		"xp_skill": "Tactics & Defense", "sprite": "mutant_brute", "move": 2, "attack_range": 1, "vision": 6,
+		"name": "Mutant Brute", "hp": 70, "damage": 14, "speed": 8, "credits": 26,
+		"xp": 28, "xp_skill": "Tactics & Defense", "sprite": "mutant_brute", "move": 2, "attack_range": 1, "vision": 6,
 	},
 	"armored_beetle": {
 		"name": "Armored Beetle", "hp": 28, "damage": 7, "speed": 8, "credits": 10,
-		"xp_skill": "Resilience", "sprite": "armored_beetle", "move": 2, "attack_range": 1, "vision": 5, "fauna": true,
+		"xp": 28, "xp_skill": "Resilience", "sprite": "armored_beetle", "move": 2, "attack_range": 1, "vision": 5, "fauna": true,
 	},
 	"spiked_reptile": {
 		"name": "Spiked Reptile", "hp": 30, "damage": 8, "speed": 11, "credits": 12,
-		"xp_skill": "Stealth & Recon", "sprite": "spiked_reptile", "move": 3, "attack_range": 1, "vision": 6, "fauna": true,
+		"xp": 28, "xp_skill": "Stealth & Recon", "sprite": "spiked_reptile", "move": 3, "attack_range": 1, "vision": 6, "fauna": true,
 	},
 	"spore_beast": {
 		"name": "Spore Beast", "hp": 34, "damage": 9, "speed": 9, "credits": 14,
-		"xp_skill": "Med-Tech", "sprite": "spore_beast", "move": 2, "attack_range": 2, "vision": 6, "fauna": true, "caster": true,
+		"xp": 28, "xp_skill": "Med-Tech", "sprite": "spore_beast", "move": 2, "attack_range": 2, "vision": 6, "fauna": true, "caster": true,
 	},
 	"feral_hound": {
 		"name": "Feral Hound", "hp": 24, "damage": 8, "speed": 14, "credits": 11,
-		"xp_skill": "Stealth & Recon", "sprite": "feral_hound", "move": 4, "attack_range": 1, "vision": 8, "fauna": true,
+		"xp": 28, "xp_skill": "Stealth & Recon", "sprite": "feral_hound", "move": 4, "attack_range": 1, "vision": 8, "fauna": true,
 	},
 	"arc_jellyfish": {
 		"name": "Arc Jellyfish", "hp": 26, "damage": 11, "speed": 10, "credits": 16,
-		"xp_skill": "Electromancy", "sprite": "arc_jellyfish", "move": 3, "attack_range": 3, "vision": 7, "caster": true,
+		"xp": 28, "xp_skill": "Electromancy", "sprite": "arc_jellyfish", "move": 3, "attack_range": 3, "vision": 7, "caster": true,
 	},
 	"rock_crab": {
 		"name": "Rock Crab", "hp": 36, "damage": 8, "speed": 7, "credits": 12,
-		"xp_skill": "Tactics & Defense", "sprite": "rock_crab", "move": 2, "attack_range": 1, "vision": 5, "fauna": true,
+		"xp": 28, "xp_skill": "Tactics & Defense", "sprite": "rock_crab", "move": 2, "attack_range": 1, "vision": 5, "fauna": true,
 	},
 	"welding_drone": {
 		"name": "Welding Drone", "hp": 22, "damage": 10, "speed": 12, "credits": 15,
-		"xp_skill": "Cyber-Engineering", "sprite": "welding_drone", "move": 3, "attack_range": 3, "vision": 7, "caster": true,
+		"xp": 28, "xp_skill": "Cyber-Engineering", "sprite": "welding_drone", "move": 3, "attack_range": 3, "vision": 7, "caster": true,
 	},
 	"chitin_arachnid": {
 		"name": "Chitin Arachnid", "hp": 40, "damage": 11, "speed": 12, "credits": 18,
-		"xp_skill": "Stealth & Recon", "sprite": "chitin_arachnid", "move": 3, "attack_range": 1, "vision": 7,
-	},
-	"arena_rookie": {
-		"name": "Arena Rookie", "hp": 42, "damage": 9, "speed": 11, "credits": 0,
-		"xp_skill": "Tactics & Defense", "sprite": "arena_rookie", "move": 3, "attack_range": 1, "vision": 8,
-	},
-	"arena_duelist": {
-		"name": "Sallet Duelist", "hp": 64, "damage": 13, "speed": 12, "credits": 0,
-		"xp_skill": "Arc-Blades", "sprite": "sallet_duelist", "move": 3, "attack_range": 1, "vision": 8,
-	},
-	"arena_ace": {
-		"name": "Nightport Ace", "hp": 78, "damage": 15, "speed": 13, "credits": 0,
-		"xp_skill": "Electromancy", "sprite": "nightport_ace", "move": 3, "attack_range": 4, "vision": 8, "caster": true,
+		"xp": 28, "xp_skill": "Stealth & Recon", "sprite": "chitin_arachnid", "move": 3, "attack_range": 1, "vision": 7,
 	},
 	"grelok": {
-		"name": "Warlord Grelok", "hp": 220, "damage": 17, "speed": 11, "credits": 400,
-		"xp_skill": "Tactics & Defense", "sprite": "warlord_grelok", "move": 3, "attack_range": 4, "vision": 9,
+		"name": "Warlord Grelok", "hp": 260, "damage": 18, "speed": 11, "credits": 400,
+		"xp": 28, "xp_skill": "Tactics & Defense", "sprite": "warlord_grelok", "move": 3, "attack_range": 4, "vision": 9,
 		"boss": true, "caster": true,
 	},
 }
-
-const ARENA_BOUTS := [
-	{"id": "arena_rookie", "wager": 25, "label": "Rookie Bout — 25 CR"},
-	{"id": "arena_duelist", "wager": 75, "label": "Duelist Bout — 75 CR"},
-	{"id": "arena_ace", "wager": 150, "label": "Ace Bout — 150 CR"},
-]
 
 const ZONE_TITLES := {
 	"station": "Imperial Space Station",
@@ -843,7 +823,6 @@ const NPCS := {
 	"hangar_clerk": {"name": "Hangar Clerk", "sprite": "engineer_datapad", "zone": "station"},
 	"housing": {"name": "Housing Vendor", "sprite": "tavern_keeper", "zone": "station"},
 	"apartment_door": {"name": "Apartment Door", "sprite": "", "zone": "station"},
-	"arena": {"name": "Arena Master", "sprite": "imperial_knight", "zone": "station"},
 	"lounge": {"name": "Lounge Host", "sprite": "tavern_keeper", "zone": "station"},
 	"buyer": {"name": "Bazaar Buyer", "sprite": "scrap_tinkerer", "zone": "frontier"},
 	"settler": {"name": "Frontier Settler", "sprite": "spacer_explorer", "zone": "frontier"},
@@ -852,7 +831,35 @@ const NPCS := {
 
 
 func item(id: String) -> Dictionary:
-	return ITEMS.get(id, {})
+	if ITEMS.has(id):
+		return ITEMS[id]
+	if id.begins_with("slate_"):
+		var tree_id := id.substr(6)
+		var tree: Dictionary = Stoneshard.tree(tree_id)
+		if tree.is_empty():
+			return {}
+		var icon := "nav_slate" if str(tree.get("category", "")) != "weapon" else "traders_ledger"
+		return {
+			"name": "%s Data Slate" % str(tree.get("name", tree_id)),
+			"slot": "slate",
+			"equip": "",
+			"weapon_class": "",
+			"damage": 0,
+			"defense": 0,
+			"weight": "light",
+			"price": 90,
+			"icon": icon,
+			"tree": tree_id,
+			"grid": [1, 2],
+			"desc": "A treatise slate. Read it to unlock the %s ability tree." % str(tree.get("name", tree_id)),
+		}
+	if id == "utility_belt":
+		return {"name": "Utility Belt", "slot": "armor", "equip": "belt", "defense": 1, "weight": "light", "price": 40, "icon": "glow_backpack", "desc": "A belt with loops for cells and tools.", "grid": [2, 1]}
+	if id == "coil_ring":
+		return {"name": "Coil Ring", "slot": "armor", "equip": "ring1", "defense": 0, "weight": "light", "price": 55, "icon": "energy_core", "magic_power": 4, "desc": "A copper ring that steadies spellwork.", "grid": [1, 1]}
+	if id == "warden_amulet":
+		return {"name": "Warden Amulet", "slot": "armor", "equip": "amulet", "defense": 1, "weight": "light", "price": 70, "icon": "mana_cell", "max_health": 6, "desc": "Station warden charm. A little extra Health.", "grid": [1, 1]}
+	return {}
 
 
 func item_name(id: String) -> String:
@@ -873,8 +880,15 @@ func item_icon_path(id: String) -> String:
 	return str(ABILITY_ICONS["medkit_heal"])
 
 
+func ability_data(id: String) -> Dictionary:
+	var fresh: Dictionary = Stoneshard.ability(id)
+	if not fresh.is_empty():
+		return fresh
+	return ABILITIES.get(id, {})
+
+
 func ability_icon_path(id: String) -> String:
-	var data: Dictionary = ABILITIES.get(id, {})
+	var data: Dictionary = ability_data(id)
 	var icon := str(data.get("icon", id))
 	if ABILITY_ICONS.has(icon):
 		return str(ABILITY_ICONS[icon])
@@ -989,7 +1003,7 @@ func _kit_has_weapon(kit: Array) -> bool:
 
 func vendor_price(item_id: String, mercantile: float, buying: bool) -> int:
 	var base := int(item(item_id).get("price", 1))
-	var discount := clampf(mercantile / 250.0, 0.0, 0.28)
+	var discount := clampf(mercantile / 100.0, 0.0, 0.12)
 	if buying:
 		return max(1, int(round(base * (1.0 - discount))))
 	return max(1, int(round(base * 0.45 * (1.0 + discount * 0.5))))

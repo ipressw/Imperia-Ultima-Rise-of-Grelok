@@ -2,7 +2,6 @@ class_name DialogueOverlay
 extends Control
 
 signal closed
-signal request_arena(enemy_id: String, wager: int)
 signal request_zone(zone: String)
 signal status_text(text: String)
 
@@ -113,8 +112,6 @@ func _rebuild() -> void:
 			_page_housing()
 		"apartment_door":
 			_page_apartment_door()
-		"arena":
-			_page_arena()
 		"lounge":
 			_page_lounge()
 		"buyer":
@@ -128,20 +125,26 @@ func _rebuild() -> void:
 
 
 func _page_trainers() -> void:
-	_line("Train any skill from 0.0 to 30.0. Field use carries you to Grandmaster 100.0.", UIKit.MUTED)
-	_line("Credits: %d" % GameState.credits, UIKit.AMBER)
-	for skill in GameData.SKILLS:
-		var value := GameState.skill_value(skill)
-		var cost := 12 + int(value * 2.0)
-		var row := UIKit.hbox(6)
-		var info := UIKit.label("%s  %.1f / 100.0" % [skill, value], 13)
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(info)
-		var btn := UIKit.button("Train %d CR" % cost, 30)
-		btn.disabled = value >= GameData.TRAINER_CAP
-		btn.pressed.connect(_train.bind(skill))
-		row.add_child(btn)
-		body.add_child(row)
+	_line("Data slates unlock ability trees. Buy a slate, or pay Venn to teach the tree.", UIKit.MUTED)
+	_line("Credits: %d   Ability Points: %d" % [GameState.credits, GameState.ability_points], UIKit.AMBER)
+	for category in ["weapon", "utility", "magic"]:
+		for tree_id in Stoneshard.TREE_ORDER.get(category, []):
+			var tree: Dictionary = Stoneshard.tree(str(tree_id))
+			var unlocked: bool = GameState.unlocked_trees.has(str(tree_id))
+			var row := UIKit.hbox(6)
+			var info := UIKit.label("%s%s" % [str(tree.get("name", tree_id)), "  ·  open" if unlocked else ""], 13)
+			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(info)
+			var slate := Stoneshard.slate_id(str(tree_id))
+			var buy := UIKit.button("Slate %d" % GameData.vendor_price(slate, 0.0, true), 30)
+			buy.disabled = unlocked
+			buy.pressed.connect(_buy_slate.bind(str(tree_id)))
+			row.add_child(buy)
+			var teach := UIKit.button("Teach 60", 30)
+			teach.disabled = unlocked
+			teach.pressed.connect(_teach.bind(str(tree_id)))
+			row.add_child(teach)
+			body.add_child(row)
 
 
 func _page_bank() -> void:
@@ -182,7 +185,7 @@ func _page_quests() -> void:
 func _page_vendor(vendor_id: String) -> void:
 	var vendor: Dictionary = GameData.VENDORS[vendor_id]
 	title_label.text = str(vendor.get("name", "Vendor"))
-	_line("Mercantile %.1f  ·  %d CR" % [GameState.skill_value("Mercantile"), GameState.credits], UIKit.MUTED)
+	_line("%d CR" % GameState.credits, UIKit.MUTED)
 	for item_id in vendor.get("stock", []):
 		var data: Dictionary = GameData.item(str(item_id))
 		var row := UIKit.hbox(6)
@@ -192,7 +195,7 @@ func _page_vendor(vendor_id: String) -> void:
 		info.add_child(UIKit.label(GameData.item_name(str(item_id)), 13, UIKit.AMBER if str(data.get("set", "")) != "" else UIKit.TEXT))
 		info.add_child(UIKit.label("DMG %s  DEF %s  %s" % [str(data.get("damage", 0)), str(data.get("defense", 0)), str(data.get("weight", ""))], 12, UIKit.COBALT))
 		row.add_child(info)
-		var price := GameData.vendor_price(str(item_id), GameState.skill_value("Mercantile"), true)
+		var price := GameData.vendor_price(str(item_id), 0.0, true)
 		var buy := UIKit.button("%d CR" % price, 30)
 		buy.pressed.connect(_buy.bind(str(item_id)))
 		row.add_child(buy)
@@ -243,7 +246,7 @@ func _page_hangar() -> void:
 
 func _page_housing() -> void:
 	if GameState.world_zone == "apartment":
-		_line("Your quarters. Rest for a stronger skill-gain buff, or manage overflow storage.", UIKit.MUTED)
+		_line("Your quarters. Rest for full recovery, or manage overflow storage.", UIKit.MUTED)
 		_btn("Rest — Rested Quarters", _rest_apt)
 		_line("Pack → Apartment", UIKit.COBALT)
 		_item_list(GameState.inventory, "Store", _apt_store)
@@ -266,15 +269,9 @@ func _page_apartment_door() -> void:
 	_btn("Enter Apartment", _enter_apt)
 
 
-func _page_arena() -> void:
-	_line("1v1 winner-take-all wagers. The bout happens on this same station deck.", UIKit.MUTED)
-	for bout in GameData.ARENA_BOUTS:
-		_btn(str(bout.get("label", "Bout")), _arena.bind(str(bout.get("id")), int(bout.get("wager", 25))))
-
-
 func _page_lounge() -> void:
 	body.add_child(UIKit.sprite_rect("tavern_keeper", Vector2(90, 120)))
-	_line("Quiet talk, cooling engines, and a warm lantern. Rest for a 1-hour skill-gain buff.", UIKit.TEXT)
+	_line("Quiet talk, cooling engines, and a warm lantern. Rest to recover Health and Energy.", UIKit.TEXT)
 	_btn("Relax in the Lounge", _rest_lounge)
 
 
@@ -316,8 +313,12 @@ func _say(text: String) -> void:
 	_rebuild()
 
 
-func _train(skill: String) -> void:
-	_say(GameState.train_skill(skill))
+func _buy_slate(tree_id: String) -> void:
+	_say(GameState.buy_slate(tree_id))
+
+
+func _teach(tree_id: String) -> void:
+	_say(GameState.teach_tree(tree_id))
 
 
 func _deposit() -> void:
@@ -398,15 +399,6 @@ func _enter_apt() -> void:
 	request_zone.emit("apartment")
 
 
-func _arena(enemy_id: String, wager: int) -> void:
-	if GameState.credits < wager:
-		status_text.emit("You need %d CR to cover the wager." % wager)
-		return
-	GameState.credits -= wager
-	hide_dialogue()
-	request_arena.emit(enemy_id, wager)
-
-
 func _rest_lounge() -> void:
 	_say(GameState.rest_lounge())
 
@@ -419,12 +411,11 @@ func _sell_scrap() -> void:
 			if item_id == "energy_core" and GameState.quest_step == 2 and GameState.cores_salvaged < 3:
 				break
 			GameState.remove_item(item_id, 1)
-			var price := GameData.vendor_price(item_id, GameState.skill_value("Mercantile"), false)
+			var price := GameData.vendor_price(item_id, 0.0, false)
 			GameState.credits += price
 			gained += price
 			sold += 1
 	if sold == 0:
 		status_text.emit("No spare scrap to sell.")
 	else:
-		GameState.try_gain_skill("Mercantile")
 		_say("Bazaar buyer pays %d CR for %d lots." % [gained, sold])
