@@ -136,8 +136,9 @@ func _build_tile(tile: Vector2i) -> void:
 		if game_map.zone_id == "station" and game_map.building_tiles.has(tile):
 			var under := _sprite(_station_floor_texture(tile), origin, Vector2(Grid.TILE, Grid.TILE))
 			under.z_index = -20
-			under.flip_h = ((tile.x * 3 + tile.y) % 2) == 0
-			under.flip_v = ((tile.x + tile.y * 5) % 3) == 0
+			if not _landing_pad_edge(tile) and not _landing_pad_border(tile):
+				under.flip_h = ((tile.x * 3 + tile.y) % 2) == 0
+				under.flip_v = ((tile.x + tile.y * 5) % 3) == 0
 			add_child(under)
 			floor_sprites[tile] = under
 			return
@@ -159,7 +160,7 @@ func _build_tile(tile: Vector2i) -> void:
 		floor_tex = _tex("res://assets/tiles/arid_rock_sand_transition_tile.png")
 	var floor := _sprite(floor_tex, origin, Vector2(Grid.TILE, Grid.TILE))
 	floor.z_index = -20
-	if game_map.zone_id == "station":
+	if game_map.zone_id == "station" and not _landing_pad_edge(tile) and not _landing_pad_border(tile):
 		floor.flip_h = ((tile.x * 3 + tile.y) % 2) == 0
 		floor.flip_v = ((tile.x + tile.y * 5) % 3) == 0
 	add_child(floor)
@@ -175,12 +176,13 @@ func _build_tile(tile: Vector2i) -> void:
 		decal.position += Vector2(float(jitter % 17) - 8.0, float((jitter / 17) % 13) - 6.0)
 		add_child(decal)
 		overlay_sprites[tile] = decal
-	if game_map.is_wall(tile + Vector2i(0, -1)):
+	# Building footprints block movement, but they are not walls. Their shadow made a hard box under the shuttle.
+	if _casts_wall_shadow(tile + Vector2i(0, -1)):
 		var south := _sprite(_tex(GameData.vfx_path("wall_shadow_south")), origin, Vector2(Grid.TILE, Grid.TILE * 0.55))
 		south.z_index = -16
 		add_child(south)
 		overlay_sprites[Vector2i(tile.x, tile.y + 1000)] = south
-	if game_map.is_wall(tile + Vector2i(-1, 0)):
+	if _casts_wall_shadow(tile + Vector2i(-1, 0)):
 		var east := _sprite(_tex(GameData.vfx_path("wall_shadow_east")), origin, Vector2(Grid.TILE * 0.55, Grid.TILE))
 		east.z_index = -16
 		add_child(east)
@@ -313,6 +315,11 @@ func _floor_texture(kind: String, tile: Vector2i) -> Texture2D:
 
 
 func _station_floor_texture(tile: Vector2i) -> Texture2D:
+	if game_map.landing_pad.has(tile):
+		if _landing_pad_edge(tile):
+			return _tex(_landing_pad_edge_path(tile))
+		if _landing_pad_border(tile):
+			return _tex("res://assets/environments/station/floors/landing_pad_border.png")
 	var zone := str(game_map.floor_zone.get(tile, "street"))
 	if zone == "street" and game_map.building_tiles.has(tile):
 		zone = _neighbor_zone(tile)
@@ -392,7 +399,46 @@ func _beside_station_building(tile: Vector2i) -> bool:
 func _hangar_stripe(tile: Vector2i) -> bool:
 	if not bool(game_map.hangar.get(tile, false)):
 		return false
+	if game_map.landing_pad.has(tile):
+		return false
 	return tile.y == 54 or tile.x == 6 or tile.x == 89
+
+
+func _landing_pad_edge(tile: Vector2i) -> bool:
+	if game_map == null or not game_map.landing_pad.has(tile):
+		return false
+	for offset in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if not game_map.landing_pad.has(tile + offset):
+			return true
+	return false
+
+
+func _landing_pad_edge_path(tile: Vector2i) -> String:
+	var side := "s"
+	if not game_map.landing_pad.has(tile + Vector2i(0, 1)):
+		side = "s"
+	elif not game_map.landing_pad.has(tile + Vector2i(0, -1)):
+		side = "n"
+	elif not game_map.landing_pad.has(tile + Vector2i(1, 0)):
+		side = "e"
+	elif not game_map.landing_pad.has(tile + Vector2i(-1, 0)):
+		side = "w"
+	return "res://assets/environments/station/floors/landing_pad_edge_%s.png" % side
+
+
+func _landing_pad_border(tile: Vector2i) -> bool:
+	if game_map == null or not game_map.landing_pad.has(tile):
+		return false
+	if _landing_pad_edge(tile):
+		return false
+	for offset in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if _landing_pad_edge(tile + offset):
+			return true
+	return false
+
+
+func _casts_wall_shadow(tile: Vector2i) -> bool:
+	return game_map.is_wall(tile) and not game_map.building_tiles.has(tile)
 
 
 func _touches_interior(tile: Vector2i) -> bool:

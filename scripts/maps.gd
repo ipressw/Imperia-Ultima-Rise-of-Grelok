@@ -28,6 +28,7 @@ var hangar: Dictionary = {}
 var plaza_mark: Vector2i = Vector2i(-1, -1)
 var floor_zone: Dictionary = {}
 var street_tiles: Dictionary = {}
+var landing_pad: Dictionary = {}
 
 
 func build(p_zone: String) -> void:
@@ -52,6 +53,7 @@ func build(p_zone: String) -> void:
 	plaza_mark = Vector2i(-1, -1)
 	floor_zone.clear()
 	street_tiles.clear()
+	landing_pad.clear()
 	match p_zone:
 		"apartment":
 			_build_apartment()
@@ -159,8 +161,8 @@ func _enemy(key: String, enemy_id: String, tile: Vector2i, encounter: String) ->
 	enemies.append({"key": key, "id": enemy_id, "tile": tile, "encounter": encounter})
 
 
-func _prop(kind: String, tile: Vector2i, blocking: bool = true) -> void:
-	props.append({"kind": kind, "tile": tile, "blocking": blocking})
+func _prop(kind: String, tile: Vector2i, blocking: bool = true, flip: bool = false) -> void:
+	props.append({"kind": kind, "tile": tile, "blocking": blocking, "flip": flip})
 	if blocking and is_walkable(tile):
 		pass
 
@@ -291,6 +293,7 @@ func _build_station() -> void:
 	# Both sit on the north hangar lip, and spawn is just south of the ramp, so the beam and hull fit the first screen.
 	_stamp_gantry(Vector2i(22, 54), Vector2i(21, 5))
 	_stamp_hull("docked_shuttle", "res://assets/environments/station/props/docked_shuttle.png", Vector2i(28, 54), Vector2i(12, 5), 1.08, 275.0)
+	_mark_landing_pad(Vector2i(21, 54), Vector2i(23, 6))
 	plaza_mark = Vector2i(23, 26)
 	spawn = Vector2i(34, 60)
 	_npc("hangar_clerk", Vector2i(38, 62))
@@ -341,7 +344,7 @@ func _build_station() -> void:
 	_ship("frontier_gunship", Vector2i(54, 64))
 	_ship("cargo_hauler", Vector2i(64, 64))
 	_ship("salvage_tug", Vector2i(74, 58))
-	_ship("cargo_hauler", Vector2i(40, 58))
+	_ship("cargo_hauler", Vector2i(58, 60))
 	_container("plaza_locker", Vector2i(29, 30), ["bandage", "scrap_metal", "heavy_arc_hammer"])
 	_container("market_crate", Vector2i(18, 22), ["painkillers", "crossbow", "frontier_boarding_axe"])
 	portals[Vector2i(86, 42)] = {"zone": "apartment", "spawn": Vector2i(8, 16), "need_apartment": true}
@@ -494,6 +497,12 @@ func _stamp_gantry(origin: Vector2i, size: Vector2i) -> void:
 			_set_wall(tile)
 
 
+func _mark_landing_pad(origin: Vector2i, size: Vector2i) -> void:
+	for y in range(origin.y, origin.y + size.y):
+		for x in range(origin.x, origin.x + size.x):
+			landing_pad[Vector2i(x, y)] = true
+
+
 func _stamp_hull(id: String, sprite: String, origin: Vector2i, size: Vector2i, width_scale: float, max_height: float) -> void:
 	buildings.append({
 		"id": id,
@@ -569,103 +578,68 @@ func _place_market() -> void:
 
 
 func _place_hangar_dressing() -> void:
-	var cargo := [
-		["crate_stack", Vector2i(42, 58)],
-		["iron_crate", Vector2i(42, 60)],
-		["barrel_pallet", Vector2i(43, 61)],
-		["crate_stack", Vector2i(22, 58)],
-		["barrel_pallet", Vector2i(22, 60)],
-		["iron_crate", Vector2i(21, 62)],
-		["cargo_loader", Vector2i(40, 64)],
-		["crate_stack", Vector2i(26, 62)],
-		["barrel_pallet", Vector2i(28, 63)],
-		["crate_stack", Vector2i(30, 64)],
-		["iron_crate", Vector2i(27, 64)],
-		["barrel_pallet", Vector2i(32, 63)],
-		["crate_stack", Vector2i(37, 63)],
-		["fuel_crate", Vector2i(39, 63)],
-		["cargo_loader", Vector2i(36, 64)],
-		["iron_crate", Vector2i(31, 65)],
-		["barrel_pallet", Vector2i(29, 65)],
-		["crate_stack", Vector2i(40, 64)],
-		["fuel_crate", Vector2i(25, 63)],
-		["crate_stack", Vector2i(24, 66)],
-		["iron_crate", Vector2i(41, 66)],
-		["industrial_tank", Vector2i(20, 58)],
-		["industrial_tank", Vector2i(20, 60)],
-		["cargo_loader", Vector2i(54, 60)],
-		["crate_stack", Vector2i(50, 58)],
-		["barrel_pallet", Vector2i(52, 60)],
-		["crate_stack", Vector2i(56, 58)],
-		["iron_crate", Vector2i(58, 60)],
-		["barrel_pallet", Vector2i(60, 58)],
-		["fuel_crate", Vector2i(62, 60)],
-		["crate_stack", Vector2i(64, 58)],
-		["iron_crate", Vector2i(66, 60)],
-		["barrel_pallet", Vector2i(68, 58)],
-		["crate_stack", Vector2i(70, 60)],
-		["fuel_crate", Vector2i(76, 58)],
-		["crate_stack", Vector2i(78, 60)],
-		["cargo_loader", Vector2i(64, 64)],
-		["crate_stack", Vector2i(52, 64)],
-		["barrel_pallet", Vector2i(54, 66)],
-		["iron_crate", Vector2i(60, 64)],
-		["crate_stack", Vector2i(66, 66)],
-		["barrel_pallet", Vector2i(74, 66)],
-		["iron_crate", Vector2i(80, 62)],
-		["crate_stack", Vector2i(86, 60)],
-		["fuel_crate", Vector2i(88, 62)],
-		["mechanic_workbench", Vector2i(46, 64)],
-		["arc_coil_tower", Vector2i(88, 66)],
-		["crystal_cryotank", Vector2i(8, 62)],
-		["crate_stack", Vector2i(14, 60)],
-		["barrel_pallet", Vector2i(16, 62)],
-		["iron_crate", Vector2i(22, 66)],
-		["crate_stack", Vector2i(44, 67)],
-		["barrel_pallet", Vector2i(34, 67)],
+	# Four work vignettes. The gate lane x 43-52 and the walk from spawn stay open.
+	var vignettes := [
+		# Loading line at the shuttle ramp.
+		["cargo_loader", Vector2i(28, 61), true, true],
+		["crate_stack", Vector2i(27, 60), true, false],
+		["barrel_pallet", Vector2i(27, 62), true, true],
+		["iron_crate", Vector2i(29, 62), false, false],
+		["cargo_loader", Vector2i(37, 61), true, false],
+		["crate_stack", Vector2i(39, 60), true, true],
+		["fuel_crate", Vector2i(40, 61), false, false],
+		["barrel_pallet", Vector2i(36, 63), true, false],
+		# Fuel station west of the pad.
+		["industrial_tank", Vector2i(18, 58), true, false],
+		["industrial_tank", Vector2i(18, 60), true, true],
+		["fuel_crate", Vector2i(19, 62), true, false],
+		["fuel_crate", Vector2i(20, 63), true, true],
+		["cargo_loader", Vector2i(22, 64), true, true],
+		["barrel_pallet", Vector2i(17, 63), true, false],
+		# Repair bay east of the ramp, short of the gate lane.
+		["mechanic_workbench", Vector2i(40, 64), true, false],
+		["arc_coil_tower", Vector2i(42, 63), true, false],
+		["crystal_cryotank", Vector2i(39, 65), true, true],
+		["iron_crate", Vector2i(41, 65), true, false],
+		["cargo_loader", Vector2i(38, 65), true, true],
+		["locked_footlocker", Vector2i(42, 65), true, false],
+		# Cargo depots stacked along the walls.
+		["crate_stack", Vector2i(15, 60), true, false],
+		["crate_stack", Vector2i(15, 61), true, true],
+		["barrel_pallet", Vector2i(16, 60), true, false],
+		["iron_crate", Vector2i(16, 62), true, true],
+		["cargo_loader", Vector2i(14, 63), true, false],
+		["crate_stack", Vector2i(17, 65), true, false],
+		["crate_stack", Vector2i(78, 60), true, true],
+		["barrel_pallet", Vector2i(79, 60), true, false],
+		["iron_crate", Vector2i(78, 61), true, false],
+		["crate_stack", Vector2i(80, 62), true, false],
+		["cargo_loader", Vector2i(77, 63), true, true],
+		["fuel_crate", Vector2i(81, 61), true, true],
+		["crate_stack", Vector2i(24, 67), true, false],
+		["barrel_pallet", Vector2i(25, 67), true, true],
+		["iron_crate", Vector2i(26, 67), true, false],
+		["crate_stack", Vector2i(68, 67), true, true],
+		["barrel_pallet", Vector2i(69, 67), true, false],
+		["cargo_loader", Vector2i(70, 65), true, false],
 	]
-	for item in cargo:
+	for item in vignettes:
 		var tile: Vector2i = item[1]
+		if tile == spawn or (tile.x >= 43 and tile.x <= 52):
+			continue
 		if is_walkable(tile):
-			_prop(str(item[0]), tile, true)
-	_prop("station_sparking_conduit", Vector2i(26, 62), false)
-	_prop("station_sparking_conduit", Vector2i(39, 62), false)
-	_prop("steam_grate", Vector2i(48, 62), false)
-	# Fuel line and stacked cargo around the docked shuttle, clear of the spawn tile.
-	for x in range(21, 28):
-		var tile := Vector2i(x, 61)
-		if is_walkable(tile):
-			_prop("station_sparking_conduit", tile, false)
-	for cluster in [
-		["crate_stack", Vector2i(24, 62)], ["barrel_pallet", Vector2i(25, 63)], ["iron_crate", Vector2i(23, 64)],
-		["cargo_loader", Vector2i(27, 65)], ["crate_stack", Vector2i(38, 61)], ["fuel_crate", Vector2i(39, 62)],
-		["barrel_pallet", Vector2i(40, 63)], ["crate_stack", Vector2i(36, 65)], ["iron_crate", Vector2i(22, 65)],
-		["cargo_loader", Vector2i(42, 65)], ["barrel_pallet", Vector2i(19, 63)], ["crate_stack", Vector2i(45, 61)],
-	]:
-		var spot: Vector2i = cluster[1]
-		if is_walkable(spot) and spot != spawn:
-			_prop(str(cluster[0]), spot, false)
-	# Loose cargo keeps the bay from reading as empty deck, without sealing the gate lane.
-	var bay_kinds := ["crate_stack", "barrel_pallet", "iron_crate", "fuel_crate", "cargo_loader"]
-	var bay_i := 0
-	for y in range(56, 69):
-		for x in range(8, 89):
-			if x >= 43 and x <= 52:
-				continue
-			if absi(x - spawn.x) <= 1 and absi(y - spawn.y) <= 1:
-				continue
-			var tile := Vector2i(x, y)
-			var scatter := absi(x * 17 + y * 31 + x * y) % 3
-			if scatter != 0:
-				continue
-			if is_walkable(tile) and not building_tiles.has(tile):
-				_prop(bay_kinds[bay_i % bay_kinds.size()], tile, bay_i % 4 == 0)
-				bay_i += 1
+			_prop(str(item[0]), tile, bool(item[2]), bool(item[3]))
+	for x in range(19, 24):
+		var fuel_tile := Vector2i(x, 59)
+		if is_walkable(fuel_tile):
+			_prop("station_sparking_conduit", fuel_tile, false)
+	_prop("steam_grate", Vector2i(41, 63), false)
+	_prop("station_sparking_conduit", Vector2i(40, 63), false)
 	_light(Vector2i(34, 57), Color(1.0, 0.72, 0.34), 6.2)
 	_light(Vector2i(30, 55), Color(1.0, 0.78, 0.4), 5.6)
-	_light(Vector2i(42, 60), Color(1.0, 0.66, 0.3), 5.2)
-	_light(Vector2i(54, 62), Color(1.0, 0.68, 0.3), 4.8)
-	_light(Vector2i(74, 60), Color(1.0, 0.68, 0.3), 4.8)
+	_light(Vector2i(20, 60), Color(1.0, 0.66, 0.3), 5.2)
+	_light(Vector2i(40, 64), Color(1.0, 0.68, 0.3), 4.8)
+	_light(Vector2i(78, 61), Color(1.0, 0.68, 0.3), 4.8)
 
 
 func _place_street_lights() -> void:
@@ -720,13 +694,13 @@ func _place_ambient_life() -> void:
 		["Stall vendor", "scrap_tinkerer", Vector2i(20, 21), false],
 		["Stall vendor", "tavern_keeper", Vector2i(27, 21), false],
 		["Stall vendor", "alien_mystic", Vector2i(20, 30), false],
-		["Dockhand", "engineer_datapad", Vector2i(29, 62), false],
-		["Dockhand", "shipwright_wrench", Vector2i(37, 63), true],
-		["Dockhand", "scrap_tinkerer", Vector2i(55, 62), true],
-		["Dockhand", "spacer_explorer", Vector2i(23, 63), true],
-		["Dockhand", "engineer_datapad", Vector2i(70, 62), true],
-		["Dockhand", "scrap_tinkerer", Vector2i(33, 64), false],
-		["Dockhand", "shipwright_wrench", Vector2i(26, 64), true],
+		["Dockhand", "engineer_datapad", Vector2i(30, 62), false],
+		["Dockhand", "shipwright_wrench", Vector2i(36, 62), false],
+		["Dockhand", "scrap_tinkerer", Vector2i(21, 62), false],
+		["Dockhand", "spacer_explorer", Vector2i(40, 66), false],
+		["Dockhand", "engineer_datapad", Vector2i(16, 64), false],
+		["Dockhand", "scrap_tinkerer", Vector2i(76, 62), false],
+		["Dockhand", "shipwright_wrench", Vector2i(27, 66), false],
 		["Chapel pilgrim", "blind_scribe", Vector2i(45, 17), false],
 		["Chapel pilgrim", "alien_mystic", Vector2i(49, 17), false],
 		["Chapel pilgrim", "field_medic", Vector2i(46, 18), true],
@@ -744,7 +718,7 @@ func _place_ambient_life() -> void:
 		["Servitor", "engineer_datapad", Vector2i(33, 20), true],
 		["Servitor", "engineer_datapad", Vector2i(67, 22), true],
 		["Bank clerk", "blind_scribe", Vector2i(76, 13), true],
-		["Hangar servitor", "engineer_datapad", Vector2i(48, 60), true],
+		["Hangar servitor", "engineer_datapad", Vector2i(48, 60), false],
 		["Market shopper", "sallet_duelist", Vector2i(24, 24), true],
 		["Market shopper", "nightport_ace", Vector2i(22, 28), true],
 		["Stall vendor", "tavern_keeper", Vector2i(26, 21), false],

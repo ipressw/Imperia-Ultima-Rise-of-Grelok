@@ -171,6 +171,11 @@ func _spawn_contents() -> void:
 		node.position = Grid.tile_to_world(prop["tile"])
 		actors_layer.add_child(node)
 		node.setup(str(prop.get("kind", "iron_crate")))
+		if bool(prop.get("flip", false)):
+			if node.sprite:
+				node.sprite.flip_h = true
+			if node.anim:
+				node.anim.flip_h = true
 		props.append({"data": prop, "node": node, "tile": prop["tile"]})
 	for ship in game_map.ships:
 		var node := PropNode.new()
